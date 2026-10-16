@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:firebase_auth/firebase_auth.dart' show User;
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:fixnow/core/config/app_runtime.dart';
 import 'package:fixnow/routing/app_router.dart';
@@ -33,8 +34,8 @@ class _AppBindingsState extends ConsumerState<AppBindings> {
   void initState() {
     super.initState();
     ref.listenManual(authStateProvider, (_, next) {
-      _syncFcm(next.valueOrNull);
-      _resolvePendingNotification(next.valueOrNull);
+      _syncFcm(next.value);
+      _resolvePendingNotification(next.value);
     }, fireImmediately: true);
     unawaited(_registerTapHandlers());
   }
@@ -65,7 +66,7 @@ class _AppBindingsState extends ConsumerState<AppBindings> {
       final seenIds = <String>{};
       var baselineDone = false;
       ref.listenManual(notificationsProvider, (_, next) {
-        final items = next.valueOrNull;
+        final items = next.value;
         if (items == null) return;
         if (!baselineDone) {
           // N'inonde pas au démarrage : baseline = déjà présentes.
@@ -102,7 +103,7 @@ class _AppBindingsState extends ConsumerState<AppBindings> {
 
   /// Replays a notification tap that happened while the user was logged
   /// out — the redirect is deferred until authentication resolves.
-  void _resolvePendingNotification(user) {
+  void _resolvePendingNotification(User? user) {
     if (user == null) return;
     final service = ref.read(notificationServiceProvider);
     final pending = service.consumePendingNavigation();
@@ -122,7 +123,7 @@ class _AppBindingsState extends ConsumerState<AppBindings> {
     });
   }
 
-  Future<void> _syncFcm(user) async {
+  Future<void> _syncFcm(User? user) async {
     final uid = user?.uid;
 
     // Signed out after being signed in: clean up the token.

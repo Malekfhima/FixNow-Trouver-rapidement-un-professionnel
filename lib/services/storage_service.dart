@@ -23,8 +23,8 @@ class StorageException implements Exception {
 /// *unsigned* avec preset) — remplace Firebase Storage qui exige Blaze.
 ///
 /// Configuration par `--dart-define` (jamais en dur dans le dépôt) :
-///   --dart-define=CLOUDINARY_CLOUD_NAME=<cloud>
-///   --dart-define=CLOUDINARY_UPLOAD_PRESET=<preset unsigned>
+///   `--dart-define=CLOUDINARY_CLOUD_NAME=<cloud>`
+///   `--dart-define=CLOUDINARY_UPLOAD_PRESET=<preset unsigned>`
 ///
 /// Même API publique que l'ancien service Firebase : aucun appelant
 /// (avatar, galerie pro, photos de demande, images de chat) ne change.

@@ -9,6 +9,9 @@ import 'package:fixnow/features/auth/auth_controller.dart';
 import 'package:fixnow/features/home/home_controller.dart';
 import 'package:fixnow/core/theme/theme_mode_controller.dart';
 import 'package:fixnow/models/user_model.dart';
+import 'package:fixnow/features/booking/booking_controller.dart';
+import 'package:fixnow/features/profile/profile_controller.dart';
+import 'package:fixnow/core/widgets/app_alerts.dart';
 
 /// Client profile / settings screen.
 class ProfileScreen extends ConsumerWidget {
@@ -17,41 +20,192 @@ class ProfileScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(userProfileProvider);
+    final requests = ref.watch(clientRequestsProvider).value ?? const [];
+    final profile = user.value;
+    final completedCount =
+        requests.where((request) => request.status.name == 'completed').length;
+    final defaultAddress =
+        profile?.addresses.where((item) => item.isDefault).firstOrNull ??
+            (profile?.addresses.isNotEmpty == true
+                ? profile!.addresses.first
+                : null);
 
+    Future<void> setPreference(String key, bool value) async {
+      try {
+        await ref.read(profileControllerProvider).setPreference(key, value);
+      } catch (error) {
+        if (context.mounted) AppAlerts.fromError(context, error);
+      }
+    }
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
-      appBar: AppBar(title: const Text('Mon profil')),
+      appBar: AppBar(
+        title: Text(defaultAddress?.label ?? 'Mon profil'),
+        actions: [
+          IconButton(
+              tooltip: 'Notifications',
+              onPressed: () => context.push('/notifications'),
+              icon: const Icon(Icons.notifications_outlined)),
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.md),
+            child: AppAvatar(url: profile?.avatarUrl, radius: 17),
+          ),
+        ],
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
           children: [
-            // Avatar & name
-            AppAvatar(
-              url: user.valueOrNull?.avatarUrl,
-              radius: 40,
-              foregroundColor: AppColors.primary,
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(children: [
+                  AppAvatar(url: profile?.avatarUrl, radius: 42),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(profile?.name ?? 'Utilisateur', style: AppTextStyles.h3),
+                  const SizedBox(height: AppSpacing.xs),
+                  const Chip(
+                      avatar: Icon(Icons.verified,
+                          size: 16, color: AppColors.primary),
+                      label: Text('Client FixNow')),
+                  Text(profile?.email ?? '', style: AppTextStyles.bodySmall),
+                  if (profile?.phone?.isNotEmpty == true)
+                    Text(profile!.phone!, style: AppTextStyles.bodySmall),
+                  const SizedBox(height: AppSpacing.md),
+                  OutlinedButton(
+                    onPressed: () => context.push('/profile/edit'),
+                    child: const Text('Modifier mes coordonnées'),
+                  ),
+                ]),
+              ),
             ),
-            const SizedBox(height: AppSpacing.md),
-            Text(user.valueOrNull?.name ?? 'Utilisateur', style: AppTextStyles.h3),
-            const SizedBox(height: AppSpacing.xs),
-            Text(user.valueOrNull?.email ?? '', style: AppTextStyles.bodySmall),
+
+            Row(children: [
+              Expanded(
+                  child: _ProfileStat(
+                      label: 'Interventions', value: '$completedCount')),
+              const SizedBox(width: AppSpacing.sm),
+              const Expanded(
+                  child: _ProfileStat(label: 'Économies', value: '—')),
+              const SizedBox(width: AppSpacing.sm),
+              const Expanded(
+                  child: _ProfileStat(label: 'Courtoisie', value: '—')),
+            ]),
+
+            Card(
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                      colors: [Color(0xFF1E3A8A), AppColors.primary]),
+                  borderRadius: AppRadius.lgAll,
+                  boxShadow: AppShadows.sm,
+                ),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('FIXNOW EXCLUSIVE',
+                          style: TextStyle(
+                              color: Colors.white70,
+                              fontWeight: FontWeight.w700)),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text('FixCare Protect+',
+                          style:
+                              AppTextStyles.h3.copyWith(color: Colors.white)),
+                      const SizedBox(height: AppSpacing.sm),
+                      const Text(
+                          'Avantages et conditions disponibles auprès de FixCare.',
+                          style: TextStyle(color: Colors.white)),
+                      const SizedBox(height: AppSpacing.md),
+                      ElevatedButton(
+                        onPressed: () => AppAlerts.info(context,
+                            'Les adhésions FixCare ne sont pas encore gérées dans l’application.'),
+                        style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: AppColors.primary),
+                        child: const Text('Gérer l’adhésion'),
+                      ),
+                    ]),
+              ),
+            ),
+
+            _SettingsSection(
+              title: 'Gestion du domicile & Artisans',
+              children: [
+                _MenuItem(
+                    icon: Icons.location_on_outlined,
+                    label:
+                        'Mes adresses de dépannage${profile?.addresses.isNotEmpty == true ? ' (${profile!.addresses.length})' : ''}',
+                    onTap: () => context.push('/profile/addresses')),
+                _MenuItem(
+                    icon: Icons.credit_card_outlined,
+                    label: 'Moyens de paiement',
+                    onTap: () => AppAlerts.info(context,
+                        'Aucun paiement en ligne n’est proposé dans FixNow.')),
+                _MenuItem(
+                    icon: Icons.favorite_border,
+                    label: 'Mes artisans favoris',
+                    onTap: () => AppAlerts.info(
+                        context, 'Aucun écran de favoris n’est configuré.')),
+              ],
+            ),
+            _SettingsSection(
+              title: 'Assurances & Certifications',
+              children: [
+                _MenuItem(
+                    icon: Icons.receipt_long_outlined,
+                    label: 'Factures & Garanties',
+                    onTap: () => context.push('/orders')),
+                _MenuItem(
+                    icon: Icons.home_work_outlined,
+                    label: 'Assurance habitation liée',
+                    onTap: () => AppAlerts.info(context,
+                        'Aucune assurance habitation n’est liée à ce compte.')),
+                _MenuItem(
+                    icon: Icons.privacy_tip_outlined,
+                    label: 'Sécurité & Données RGPD',
+                    onTap: () => AppAlerts.info(context,
+                        'Les paramètres biométriques ne sont pas configurés.')),
+              ],
+            ),
+            _SettingsSection(
+              title: 'Préférences de dépannage',
+              children: [
+                SwitchListTile(
+                  title: const Text('Alertes SMS approche artisan'),
+                  value: profile?.preferences['smsArrival'] ?? true,
+                  onChanged: (value) => setPreference('smsArrival', value),
+                ),
+                SwitchListTile(
+                  title: const Text('Devis instantanés & Chat pro'),
+                  value: profile?.preferences['instantQuotes'] ?? true,
+                  onChanged: (value) => setPreference('instantQuotes', value),
+                ),
+                SwitchListTile(
+                  title: const Text('Mode sombre automatique'),
+                  value: profile?.preferences['automaticDarkMode'] ?? false,
+                  onChanged: (value) =>
+                      setPreference('automaticDarkMode', value),
+                ),
+              ],
+            ),
 
             const SizedBox(height: AppSpacing.xxl),
-
 
             _MenuItem(
               icon: Icons.person_outline,
               label: 'Modifier le profil',
               onTap: () {
-                if (user.valueOrNull?.isPro ?? false) {
+                if (user.value?.isPro ?? false) {
                   context.push('/pro-profile-edit');
                 } else {
                   context.push('/profile/edit');
                 }
               },
             ),
-            if (user.valueOrNull?.isPro ?? false) ...[
+            if (user.value?.isPro ?? false) ...[
               _MenuItem(
                 icon: Icons.work_outline,
                 label: 'Mes demandes (pro)',
@@ -62,8 +216,7 @@ class ProfileScreen extends ConsumerWidget {
                 label: 'Mes avis',
                 onTap: () => context.push('/pro-reviews'),
               ),
-            ]
-            else
+            ] else
               _MenuItem(
                 icon: Icons.add_business_outlined,
                 label: 'Devenir professionnel',
@@ -79,14 +232,15 @@ class ProfileScreen extends ConsumerWidget {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text(
-                          error ?? 'Impossible de passer en compte professionnel',
+                          error ??
+                              'Impossible de passer en compte professionnel',
                         ),
                       ),
                     );
                   }
                 },
               ),
-            if (user.valueOrNull?.role == UserRole.admin)
+            if (user.value?.role == UserRole.admin)
               _MenuItem(
                 icon: Icons.admin_panel_settings_outlined,
                 label: 'Administration',
@@ -106,8 +260,7 @@ class ProfileScreen extends ConsumerWidget {
             // ── Theme selector (system / light / dark) ──────────────
             Card(
               child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                 child: Row(
                   children: [
                     Icon(Icons.dark_mode_outlined,
@@ -123,8 +276,8 @@ class ProfileScreen extends ConsumerWidget {
                       segments: const [
                         ButtonSegment(
                             value: AppThemeMode.system,
-                            icon: Icon(Icons.settings_suggest_outlined,
-                                size: 18),
+                            icon:
+                                Icon(Icons.settings_suggest_outlined, size: 18),
                             tooltip: 'Système'),
                         ButtonSegment(
                             value: AppThemeMode.light,
@@ -197,7 +350,8 @@ class ProfileScreen extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
                 ),
               ),
-            ),          ],
+            ),
+          ],
         ),
       ),
     );
@@ -218,24 +372,20 @@ class ProfileScreen extends ConsumerWidget {
             Text(
               'Une question, un problème ? Notre équipe vous répond '
               'du lundi au samedi, de 9h à 18h.',
-              style: AppTextStyles.bodyMedium.copyWith(color: cs.onSurfaceVariant),
+              style:
+                  AppTextStyles.bodyMedium.copyWith(color: cs.onSurfaceVariant),
             ),
             const SizedBox(height: AppSpacing.lg),
             ListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              leading: const Icon(Icons.email_outlined, color: AppColors.primary),
-              title: const Text('support@fixnow.app', style: AppTextStyles.bodyMedium),
+              leading:
+                  const Icon(Icons.email_outlined, color: AppColors.primary),
+              title: const Text('support@fixnow.app',
+                  style: AppTextStyles.bodyMedium),
               onTap: () => launchUrl(
                 Uri(scheme: 'mailto', path: 'support@fixnow.app'),
               ),
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              leading: const Icon(Icons.phone_outlined, color: AppColors.primary),
-              title: const Text('+33 1 23 45 67 89', style: AppTextStyles.bodyMedium),
-              onTap: () => launchUrl(Uri(scheme: 'tel', path: '+33123456789')),
             ),
           ],
         ),
@@ -289,7 +439,8 @@ class ProfileScreen extends ConsumerWidget {
               'La marketplace locale qui met en relation clients et '
               'professionnels du service à domicile : plomberie, '
               'électricité, menuiserie et plus encore.',
-              style: AppTextStyles.bodyMedium.copyWith(color: cs.onSurfaceVariant),
+              style:
+                  AppTextStyles.bodyMedium.copyWith(color: cs.onSurfaceVariant),
             ),
           ],
         ),
@@ -302,7 +453,6 @@ class ProfileScreen extends ConsumerWidget {
       ),
     );
   }
-
 }
 
 class _MenuItem extends StatelessWidget {
@@ -320,7 +470,8 @@ class _MenuItem extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: ListTile(
-        leading: Icon(icon, color: Theme.of(context).colorScheme.onSurfaceVariant),
+        leading:
+            Icon(icon, color: Theme.of(context).colorScheme.onSurfaceVariant),
         title: Text(label, style: AppTextStyles.bodyMedium),
         trailing: Icon(Icons.chevron_right_rounded,
             color: Theme.of(context).colorScheme.onSurfaceVariant),
@@ -329,4 +480,41 @@ class _MenuItem extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ProfileStat extends StatelessWidget {
+  final String label;
+  final String value;
+  const _ProfileStat({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) => Card(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          child: Column(children: [
+            Text(value,
+                style: AppTextStyles.h4.copyWith(color: AppColors.primary)),
+            Text(label,
+                textAlign: TextAlign.center, style: AppTextStyles.caption),
+          ]),
+        ),
+      );
+}
+
+class _SettingsSection extends StatelessWidget {
+  final String title;
+  final List<Widget> children;
+  const _SettingsSection({required this.title, required this.children});
+
+  @override
+  Widget build(BuildContext context) => Card(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.xs),
+            child: Text(title, style: AppTextStyles.h4),
+          ),
+          ...children,
+        ]),
+      );
 }

@@ -1,15 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fixnow/core/theme/app_theme.dart';
-import 'package:fixnow/core/utils/validators.dart';
 import 'package:fixnow/core/widgets/app_alerts.dart';
-import 'package:fixnow/core/widgets/primary_button.dart';
+import 'package:fixnow/features/profile/address_controller.dart';
+import 'package:fixnow/features/profile/widgets/add_address_modal.dart';
 import 'package:fixnow/features/home/home_controller.dart';
 import 'package:fixnow/models/address_model.dart';
-import 'package:fixnow/services/firestore_service.dart';
 
-/// Saved client addresses ("Maison", "Bureau"…), stored in
-/// `users/{uid}.addresses`. Consult, add, delete.
 class AddressesScreen extends ConsumerStatefulWidget {
   const AddressesScreen({super.key});
 
@@ -18,190 +15,159 @@ class AddressesScreen extends ConsumerStatefulWidget {
 }
 
 class _AddressesScreenState extends ConsumerState<AddressesScreen> {
-  bool _saving = false;
+  bool _busy = false;
 
-  static const _maxAddresses = 10;
-
-  Future<void> _openAddSheet() async {
-    final user = ref.read(userProfileProvider).valueOrNull;
-    final current = user?.addresses ?? const <Address>[];
-    if (current.length >= _maxAddresses) {
-      AppAlerts.info(
-        context,
-        'Vous avez atteint la limite de $_maxAddresses adresses enregistrées.',
-      );
-      return;
-    }
-    final Address? result = await showModalBottomSheet<Address>(
+  Future<void> _openForm([Address? address]) async {
+    await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (_) => const _AddressFormSheet(),
+      useSafeArea: true,
+      builder: (_) => AddAddressModal(address: address),
     );
-    if (result == null || !mounted) return;
-    setState(() => _saving = true);
-    try {
-      final updated = [...current, result];
-      await ref
-          .read(firestoreServiceProvider)
-          .updateAddresses(user!.uid, updated);
-    } catch (e) {
-      if (mounted) AppAlerts.fromError(context, e);
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
   }
 
   Future<void> _delete(Address address) async {
-    final user = ref.read(userProfileProvider).valueOrNull;
-    if (user == null) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.lgAll),
-        title: const Text('Supprimer l\'adresse ?'),
-        content: Text(
-          '« ${address.label.isEmpty ? 'Sans nom' : address.label} » sera '
-          'supprimée définitivement.',
-        ),
+        title: const Text('Supprimer cette adresse ?'),
+        content: Text('« ${address.label} » sera supprimée.'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Annuler'),
-          ),
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Annuler')),
           TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Supprimer',
-                style: TextStyle(color: AppColors.error)),
-          ),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Supprimer')),
         ],
       ),
     );
     if (confirmed != true || !mounted) return;
+    await _run(
+        () => ref.read(addressControllerProvider).deleteAddress(address));
+  }
 
-    setState(() => _saving = true);
+  Future<void> _run(Future<void> Function() action) async {
+    setState(() => _busy = true);
     try {
-      final updated = user.addresses.where((a) => a != address).toList();
-      await ref
-          .read(firestoreServiceProvider)
-          .updateAddresses(user.uid, updated);
-    } catch (e) {
-      if (mounted) AppAlerts.fromError(context, e);
+      await action();
+    } catch (error) {
+      if (mounted) AppAlerts.fromError(context, error);
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final userAsync = ref.watch(userProfileProvider);
+    final profileAsync = ref.watch(userProfileProvider);
+    final addresses = profileAsync.value?.addresses ?? const <Address>[];
+    final defaultAddress =
+        addresses.where((address) => address.isDefault).firstOrNull ??
+            (addresses.isEmpty ? null : addresses.first);
 
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      appBar: AppBar(title: const Text('Mes adresses')),
-      body: userAsync.when(
-        loading: () =>
-            const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-        error: (e, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Text(
-              'Impossible de charger vos adresses.',
-              style: AppTextStyles.bodyMedium
-                  .copyWith(color: Theme.of(context).colorScheme.error),
-              textAlign: TextAlign.center,
-            ),
+      appBar: AppBar(
+        leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.of(context).maybePop()),
+        title: const Text('Adresses & Accès Rapides'),
+        actions: [
+          IconButton(
+            tooltip: 'Ajouter une adresse',
+            onPressed: _busy ? null : _openForm,
+            icon: const Icon(Icons.add),
           ),
-        ),
-        data: (user) {
-          final addresses = user?.addresses ?? const <Address>[];
-          if (addresses.isEmpty) {
-            return _EmptyState(onAdd: _openAddSheet);
-          }
-          return ListView(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            children: [
-              ...addresses.map(
-                (a) => Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                  child: Card(
-                    child: ListTile(
-                      leading: const Icon(Icons.location_on_outlined,
-                          color: AppColors.primary),
-                      title: Text(
-                        a.label.isEmpty ? 'Adresse' : a.label,
-                        style: AppTextStyles.bodyMedium,
-                      ),
-                      subtitle: Text(
-                        a.notes != null && a.notes!.trim().isNotEmpty
-                            ? '${a.fullAddress}\n${a.notes}'
-                            : a.fullAddress,
-                        style: AppTextStyles.bodySmall,
-                      ),
-                      isThreeLine:
-                          a.notes != null && a.notes!.trim().isNotEmpty,
-                      trailing: IconButton(
-                        icon: const Icon(Icons.delete_outline,
-                            color: AppColors.error),
-                        tooltip: 'Supprimer',
-                        onPressed: _saving ? null : () => _delete(a),
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: AppRadius.lgAll,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-                child: PrimaryButton(
-                  label: 'Ajouter une adresse',
-                  isLoading: _saving,
-                  onPressed: _openAddSheet,
-                ),
-              ),
-            ],
-          );
-        },
+        ],
       ),
-    );
-  }
-}
-
-class _EmptyState extends StatelessWidget {
-  final VoidCallback onAdd;
-
-  const _EmptyState({required this.onAdd});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xxl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+      body: profileAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) =>
+            Center(child: Text('Impossible de charger les adresses : $error')),
+        data: (_) => ListView(
+          padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
-            Icon(Icons.location_off_outlined,
-                size: 64,
-                color: Theme.of(context).colorScheme.onSurfaceVariant),
-            const SizedBox(height: AppSpacing.lg),
-            const Text('Aucune adresse enregistrée',
-                style: AppTextStyles.h4),
-            const SizedBox(height: AppSpacing.sm),
             Text(
-              'Enregistrez vos adresses habituelles (maison, bureau…) '
-              'pour les retrouver d\'un seul geste lors d\'une réservation.',
+              'Gérez vos lieux d’intervention et instructions d’accès sécurisées pour guider les artisans dès leur arrivée en urgence.',
               style: AppTextStyles.bodyMedium.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-              textAlign: TextAlign.center,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
-            const SizedBox(height: AppSpacing.xl),
-            PrimaryButton(label: 'Ajouter une adresse', onPressed: onAdd),
+            const SizedBox(height: AppSpacing.lg),
+            if (defaultAddress != null)
+              _DefaultAddressCard(
+                address: defaultAddress,
+                busy: _busy,
+                onEdit: () => _openForm(defaultAddress),
+                onDelete: () => _delete(defaultAddress),
+              ),
+            if (addresses.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
+                child: Text(
+                    'Aucune adresse enregistrée. Ajoutez votre premier lieu d’intervention.'),
+              ),
+            for (var index = 0; index < addresses.length; index++)
+              if (!identical(addresses[index], defaultAddress) &&
+                  addresses[index] != defaultAddress)
+                _SecondaryAddressCard(
+                  address: addresses[index],
+                  busy: _busy,
+                  onEdit: () => _openForm(addresses[index]),
+                  onMakeDefault: () => _run(() => ref
+                      .read(addressControllerProvider)
+                      .setDefaultAddress('$index')),
+                  onDelete: () => _delete(addresses[index]),
+                ),
+            const SizedBox(height: AppSpacing.lg),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Ajouter rapidement un lieu',
+                          style: AppTextStyles.h4),
+                      const SizedBox(height: AppSpacing.sm),
+                      const TextField(
+                        readOnly: true,
+                        decoration: InputDecoration(
+                          hintText: 'Rechercher une adresse',
+                          prefixIcon: Icon(Icons.search),
+                          suffixIcon: Icon(Icons.my_location),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: _busy ? null : _openForm,
+                          icon: const Icon(Icons.add_location_alt_outlined),
+                          label:
+                              const Text('+ Configurer une nouvelle adresse'),
+                        ),
+                      ),
+                    ]),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Card(
+              color: AppColors.accent.withValues(alpha: .09),
+              child: const ListTile(
+                leading: Icon(Icons.shield_outlined, color: AppColors.accent),
+                title: Text('FixCare Safe Access'),
+                subtitle: Text(
+                    'Vos codes et consignes restent privés dans votre profil et peuvent être retirés à tout moment.'),
+              ),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Contacter le gardien si injoignable'),
+              subtitle: const Text(
+                  'Autorisez l’artisan à sonner à la loge en cas d’urgence.'),
+              value: false,
+              onChanged: (_) => AppAlerts.info(
+                  context, 'Cette préférence sera disponible prochainement.'),
+            ),
           ],
         ),
       ),
@@ -209,103 +175,187 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-/// Modal form: label + full address (+ optional notes).
-class _AddressFormSheet extends StatefulWidget {
-  const _AddressFormSheet();
+class _DefaultAddressCard extends StatelessWidget {
+  final Address address;
+  final bool busy;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
 
-  @override
-  State<_AddressFormSheet> createState() => _AddressFormSheetState();
-}
-
-class _AddressFormSheetState extends State<_AddressFormSheet> {
-  final _formKey = GlobalKey<FormState>();
-  final _labelController = TextEditingController();
-  final _addressController = TextEditingController();
-  final _notesController = TextEditingController();
-
-  @override
-  void dispose() {
-    _labelController.dispose();
-    _addressController.dispose();
-    _notesController.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
-    Navigator.of(context).pop(
-      Address(
-        label: _labelController.text.trim().isEmpty
-            ? 'Adresse'
-            : _labelController.text.trim(),
-        fullAddress: _addressController.text.trim(),
-        notes: _notesController.text.trim(),
-      ),
-    );
-  }
+  const _DefaultAddressCard({
+    required this.address,
+    required this.busy,
+    required this.onEdit,
+    required this.onDelete,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        left: AppSpacing.xl,
-        right: AppSpacing.xl,
-        top: AppSpacing.xl,
-        bottom: MediaQuery.of(context).viewInsets.bottom + AppSpacing.xl,
+    final outline = Theme.of(context).colorScheme.outlineVariant;
+    return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.lgAll,
+        side: const BorderSide(color: AppColors.primary, width: 1.2),
       ),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text('Nouvelle adresse', style: AppTextStyles.h3),
-            const SizedBox(height: AppSpacing.lg),
-            TextFormField(
-              controller: _labelController,
-              textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(
-                labelText: 'Label (Maison, Bureau…)',
-                prefixIcon: Icon(Icons.bookmark_border_rounded),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              decoration: BoxDecoration(
+                  color: AppColors.primaryContainer,
+                  borderRadius: AppRadius.mdAll),
+              child: const Icon(Icons.home_outlined, color: AppColors.primary),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(child: Text(address.label, style: AppTextStyles.h4)),
+            const Chip(label: Text('PAR DÉFAUT')),
+            PopupMenuButton<String>(
+              onSelected: (value) => value == 'edit' ? onEdit() : onDelete(),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'edit', child: Text('Modifier')),
+                PopupMenuItem(value: 'delete', child: Text('Supprimer')),
+              ],
+            ),
+          ]),
+          const SizedBox(height: AppSpacing.md),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Icon(Icons.location_on, color: AppColors.accent),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+                child:
+                    Text(address.fullAddress, style: AppTextStyles.bodyMedium)),
+          ]),
+          if (address.building?.isNotEmpty == true ||
+              address.floor?.isNotEmpty == true) ...[
+            const SizedBox(height: AppSpacing.md),
+            Text(
+                '${address.building ?? ''} • ${address.floor ?? ''}${address.hasElevator ? ' • Ascenseur' : ''}',
+                style: AppTextStyles.bodySmall),
+          ],
+          const SizedBox(height: AppSpacing.sm),
+          Row(children: [
+            Expanded(
+                child: _AccessCodeTile(
+                    label: 'Digicode',
+                    value: address.streetCode ??
+                        address.entryCode ??
+                        'Non renseigné')),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+                child: _AccessCodeTile(
+                    label: 'Interphone',
+                    value: address.intercom ?? 'Non renseigné')),
+          ]),
+          if (address.waterCutoff?.isNotEmpty == true ||
+              address.electricalPanel?.isNotEmpty == true) ...[
+            const SizedBox(height: AppSpacing.md),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
+                borderRadius: AppRadius.mdAll,
+                border: Border.all(color: outline),
               ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            TextFormField(
-              controller: _addressController,
-              maxLines: 2,
-              minLines: 1,
-              textInputAction: TextInputAction.next,
-              validator: (v) => Validators.required(v, 'L\'adresse'),
-              decoration: const InputDecoration(
-                labelText: 'Adresse complète',
-                prefixIcon: Icon(Icons.location_on_outlined),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            TextFormField(
-              controller: _notesController,
-              maxLines: 2,
-              minLines: 1,
-              textInputAction: TextInputAction.done,
-              onFieldSubmitted: (_) => _submit(),
-              decoration: const InputDecoration(
-                labelText: 'Note (optionnel)',
-                prefixIcon: Icon(Icons.notes_rounded),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            PrimaryButton(
-              label: 'Enregistrer',
-              onPressed: _submit,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Annuler'),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (address.waterCutoff?.isNotEmpty == true)
+                      Text('💧 Arrivée d’eau : ${address.waterCutoff}',
+                          style: AppTextStyles.bodySmall),
+                    if (address.electricalPanel?.isNotEmpty == true)
+                      Text('⚡ Tableau électrique : ${address.electricalPanel}',
+                          style: AppTextStyles.bodySmall),
+                    if (address.notes?.isNotEmpty == true)
+                      Text(address.notes!, style: AppTextStyles.bodySmall),
+                  ]),
             ),
           ],
-        ),
+          const SizedBox(height: AppSpacing.md),
+          OutlinedButton.icon(
+            onPressed: busy ? null : onEdit,
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text('Modifier les accès'),
+          ),
+        ]),
       ),
     );
   }
+}
+
+class _SecondaryAddressCard extends StatelessWidget {
+  final Address address;
+  final bool busy;
+  final VoidCallback onEdit;
+  final VoidCallback onMakeDefault;
+  final VoidCallback onDelete;
+
+  const _SecondaryAddressCard({
+    required this.address,
+    required this.busy,
+    required this.onEdit,
+    required this.onMakeDefault,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) => Card(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const Icon(Icons.location_on_outlined, color: AppColors.primary),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(child: Text(address.label, style: AppTextStyles.h4)),
+              Chip(
+                  label: Text(address.type == 'office'
+                      ? 'Pro'
+                      : address.type == 'rental'
+                          ? 'Bailleur'
+                          : 'Adresse')),
+              IconButton(
+                onPressed: busy ? null : onDelete,
+                tooltip: 'Supprimer',
+                icon: const Icon(Icons.delete_outline, color: AppColors.error),
+              ),
+            ]),
+            Text(address.fullAddress, style: AppTextStyles.bodySmall),
+            if (address.streetCode?.isNotEmpty == true ||
+                address.keyBoxCode?.isNotEmpty == true)
+              Text('Accès : ${address.streetCode ?? address.keyBoxCode}',
+                  style: AppTextStyles.caption),
+            Wrap(spacing: AppSpacing.sm, children: [
+              TextButton(
+                  onPressed: busy ? null : onEdit,
+                  child: const Text('Modifier')),
+              TextButton(
+                  onPressed: busy ? null : onMakeDefault,
+                  child: const Text('Activer par défaut')),
+            ]),
+          ]),
+        ),
+      );
+}
+
+class _AccessCodeTile extends StatelessWidget {
+  final String label;
+  final String value;
+  const _AccessCodeTile({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          borderRadius: AppRadius.mdAll,
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: AppTextStyles.caption),
+          Text(value,
+              style: AppTextStyles.bodyMedium
+                  .copyWith(fontWeight: FontWeight.w600)),
+        ]),
+      );
 }

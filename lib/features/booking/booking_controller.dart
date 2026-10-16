@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'dart:async';
 import 'package:fixnow/services/firestore_service.dart';
 import 'package:fixnow/services/firebase_auth_service.dart';
@@ -52,7 +53,7 @@ class BookingController extends StateNotifier<BookingState> {
     required String categoryId,
     required String description,
     required String address,
-    required    DateTime? scheduledDate,
+    required DateTime? scheduledDate,
     double? budget,
     List<XFile> photos = const [],
   }) async {
@@ -78,6 +79,21 @@ class BookingController extends StateNotifier<BookingState> {
           error: 'Maximum ${AppConstants.maxPhotosPerRequest} photos');
       return;
     }
+    for (final photo in photos) {
+      try {
+        if (await photo.length() > 5 * 1024 * 1024) {
+          state = state.copyWith(
+            error: 'Chaque photo doit faire 5 Mo maximum.',
+          );
+          return;
+        }
+      } catch (e) {
+        state = state.copyWith(
+          error: 'Impossible de lire une photo sélectionnée.',
+        );
+        return;
+      }
+    }
 
     state = state.copyWith(isLoading: true, error: null, isSuccess: false);
 
@@ -90,10 +106,9 @@ class BookingController extends StateNotifier<BookingState> {
         try {
           final storage = _ref.read(storageServiceProvider);
           for (var i = 0; i < photos.length; i++) {
-            final url =
-                await storage
-                    .uploadRequestPhoto(requestId, i, photos[i])
-                    .timeout(const Duration(seconds: 45));
+            final url = await storage
+                .uploadRequestPhoto(requestId, i, photos[i])
+                .timeout(const Duration(seconds: 45));
             photoUrls.add(url);
           }
         } catch (e) {

@@ -8,7 +8,9 @@ import 'package:fixnow/core/theme/app_theme.dart';
 import 'package:fixnow/core/widgets/app_alerts.dart';
 import 'package:fixnow/core/widgets/primary_button.dart';
 import 'package:fixnow/core/utils/validators.dart';
+import 'package:fixnow/core/utils/tunisia_phone_number.dart';
 import 'package:fixnow/features/auth/auth_controller.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Login screen with email/password, Google, and phone options.
 class LoginScreen extends ConsumerStatefulWidget {
@@ -23,6 +25,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
+  bool _rememberMe = false;
+  bool _isPro = false;
 
   @override
   void dispose() {
@@ -31,8 +35,50 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.dispose();
   }
 
+  @override
+  void initState() {
+    super.initState();
+    _restoreRememberedEmail();
+  }
+
+  Future<void> _restoreRememberedEmail() async {
+    final preferences = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    final savedEmail = preferences.getString('remembered_login_email');
+    if (savedEmail != null && savedEmail.isNotEmpty) {
+      setState(() {
+        _emailController.text = savedEmail;
+        _rememberMe = true;
+      });
+    }
+  }
+
   Future<void> _login() async {
+    final identifier = _emailController.text.trim();
+    if (!identifier.contains('@')) {
+      final phone = TunisiaPhoneNumber.normalize(identifier);
+      if (phone == null) {
+        final phoneError = Validators.phone(identifier);
+        AppAlerts.error(context, phoneError ?? 'Numéro de téléphone invalide');
+        return;
+      }
+      if (phoneAuthEnabled) {
+        context.push('/phone-auth?phone=${Uri.encodeComponent(phone)}');
+      } else {
+        AppAlerts.error(context,
+            'La connexion par téléphone est momentanément indisponible.');
+      }
+      return;
+    }
     if (_formKey.currentState?.validate() ?? false) {
+      final preferences = await SharedPreferences.getInstance();
+      if (_rememberMe) {
+        await preferences.setString(
+            'remembered_login_email', _emailController.text.trim());
+      } else {
+        await preferences.remove('remembered_login_email');
+      }
+
       final success = await ref.read(authControllerProvider.notifier).login(
             _emailController.text.trim(),
             _passwordController.text,
@@ -108,55 +154,77 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
                 const SizedBox(height: AppSpacing.xxxxl),
 
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('Particulier')),
+                    ButtonSegment(value: true, label: Text('Artisan Pro')),
+                  ],
+                  selected: {_isPro},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (selection) =>
+                      setState(() => _isPro = selection.first),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+
                 // ── Email field ─────────────────────────────────
                 TextFormField(
                   controller: _emailController,
-                  validator: Validators.email,
+                  validator: (value) => (value?.contains('@') ?? false)
+                      ? Validators.email(value)
+                      : Validators.phone(value),
+                  onChanged: (_) => setState(() {}),
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
                   decoration: const InputDecoration(
-                    hintText: 'Adresse email',
+                    hintText: 'Adresse e-mail',
                     prefixIcon: Icon(Icons.email_outlined),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
 
                 // ── Password field ──────────────────────────────
-                TextFormField(
-                  controller: _passwordController,
-                  validator: Validators.password,
-                  obscureText: _obscurePassword,
-                  textInputAction: TextInputAction.done,
-                  onFieldSubmitted: (_) => _login(),
-                  decoration: InputDecoration(
-                    hintText: 'Mot de passe',
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscurePassword
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
+                if (_emailController.text.isEmpty ||
+                    _emailController.text.contains('@'))
+                  TextFormField(
+                    controller: _passwordController,
+                    validator: Validators.password,
+                    obscureText: _obscurePassword,
+                    textInputAction: TextInputAction.done,
+                    onFieldSubmitted: (_) => _login(),
+                    decoration: InputDecoration(
+                      hintText: 'Mot de passe',
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscurePassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                        ),
+                        onPressed: () => setState(
+                            () => _obscurePassword = !_obscurePassword),
                       ),
-                      onPressed: () =>
-                          setState(() => _obscurePassword = !_obscurePassword),
                     ),
                   ),
-                ),
 
                 // ── Forgot password ─────────────────────────────
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () => context.push('/forgot-password'),
-                    child: Text(
-                      'Mot de passe oublié ?',
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: cs.primary,
-                        fontWeight: FontWeight.w500,
+                if (_emailController.text.isEmpty ||
+                    _emailController.text.contains('@'))
+                  Row(
+                    children: [
+                      Checkbox(
+                        value: _rememberMe,
+                        onChanged: (value) =>
+                            setState(() => _rememberMe = value ?? false),
                       ),
-                    ),
+                      const Expanded(
+                          child: Text('Se souvenir de moi',
+                              style: AppTextStyles.bodySmall)),
+                      TextButton(
+                        onPressed: () => context.push('/forgot-password'),
+                        child: const Text('Mot de passe oublié ?'),
+                      ),
+                    ],
                   ),
-                ),
                 const SizedBox(height: AppSpacing.xxl),
 
                 // ── Login button ────────────────────────────────
@@ -206,6 +274,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: OutlinedButton.icon(
+                    onPressed: () => AppAlerts.info(
+                      context,
+                      'La connexion biométrique nécessite un appareil déjà authentifié.',
+                    ),
+                    icon: const Icon(Icons.fingerprint),
+                    label: const Text('Connexion Face ID / Empreinte'),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: OutlinedButton.icon(
+                    onPressed: null,
+                    icon: const Icon(Icons.apple),
+                    label:
+                        const Text('Continuer avec Apple (bientôt disponible)'),
+                  ),
+                ),
 
                 // ── Phone button (masqué si désactivé : quota SMS
                 //    gratuit limité — voir ENABLE_PHONE_AUTH) ────────

@@ -4,7 +4,7 @@ import 'package:fixnow/core/theme/app_theme.dart';
 /// A pastel card with an icon and label used in the services grid on Home.
 ///
 /// [badge] : micro-badge indicatif au-dessus de l'icône pastel
-/// (ex. « dès 45€/h », « 24/7 ») — masqué si null.
+/// (ex. « dès 45 TND/h », « 24/7 ») — masqué si null.
 class ServiceIconCard extends StatelessWidget {
   final IconData icon;
   final String label;

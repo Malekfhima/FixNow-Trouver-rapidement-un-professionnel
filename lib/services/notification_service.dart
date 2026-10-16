@@ -80,7 +80,7 @@ class NotificationService {
 
     try {
       final loggedIn =
-          _routerContainer?.read(authStateProvider).valueOrNull != null;
+          _routerContainer?.read(authStateProvider).value != null;
       if (!loggedIn) {
         pendingNavigation = (location: location, at: DateTime.now());
         return;
@@ -107,7 +107,7 @@ class NotificationService {
     try {
       return _routerContainer
               ?.read(userProfileProvider)
-              .valueOrNull
+              .value
               ?.isPro ??
           false;
     } catch (_) {

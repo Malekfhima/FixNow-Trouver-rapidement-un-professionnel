@@ -4,35 +4,36 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:fixnow/services/firebase_auth_service.dart';
 
 /// Fake Google Sign-In that behaves like a healthy plugin session.
-class _FakeGoogleSignIn extends GoogleSignIn {
+class _FakeGoogleSignIn implements GoogleSignInGateway {
   bool signedOut = false;
 
   @override
   Future<GoogleSignInAccount?> signIn() async => null;
 
   @override
-  Future<GoogleSignInAccount?> signOut() async {
+  Future<void> signOut() async {
     signedOut = true;
-    return null;
   }
 
   @override
-  Future<GoogleSignInAccount?> disconnect() async {
+  Future<void> disconnect() async {
     signedOut = true;
-    return null;
   }
 }
 
 /// Fake Google Sign-In whose signOut() always throws (expired session,
 /// unsupported platform...) — reproduces the original bug.
-class _FailingGoogleSignIn extends GoogleSignIn {
+class _FailingGoogleSignIn implements GoogleSignInGateway {
   @override
   Future<GoogleSignInAccount?> signIn() async => null;
 
   @override
-  Future<GoogleSignInAccount?> signOut() async {
+  Future<void> signOut() async {
     throw Exception('platform_sign_out_failed');
   }
+
+  @override
+  Future<void> disconnect() async {}
 }
 
 /// Firebase Auth whose signOut() always throws (network/server failure).
@@ -60,8 +61,7 @@ void main() {
       expect(auth.currentUser, isNull);
     });
 
-    test('déconnexion Google : session Firebase ET Google terminées',
-        () async {
+    test('déconnexion Google : session Firebase ET Google terminées', () async {
       final auth = MockFirebaseAuth(
         mockUser: MockUser(uid: 'u-google'),
         signedIn: true,
@@ -78,7 +78,7 @@ void main() {
 
     test('déconnexion téléphone (SMS) : session Firebase terminée', () async {
       final auth = MockFirebaseAuth(
-        mockUser: MockUser(uid: 'u-sms', phoneNumber: '+33612345678'),
+        mockUser: MockUser(uid: 'u-sms', phoneNumber: '+21612345678'),
         signedIn: true,
       );
       final service = FirebaseAuthService(auth: auth);

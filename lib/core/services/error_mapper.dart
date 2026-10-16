@@ -49,7 +49,11 @@ class ErrorMapper {
   }
 
   static String _auth(FirebaseAuthException e) {
-    switch (e.code) {
+    switch (e.code.split('/').last) {
+      case 'invalid-api-key':
+      case 'api-key-not-valid':
+        return 'Configuration Firebase invalide : vérifiez la clé API Web '
+            'dans le fichier .env, puis relancez l’application.';
       case 'invalid-email':
         return 'Adresse e-mail invalide.';
       case 'user-not-found':
@@ -74,7 +78,7 @@ class ErrorMapper {
       case 'no-current-user':
         return 'Session expirée : vérifiez le code SMS puis réessayez.';
       case 'invalid-phone-number':
-        return 'Numéro de téléphone invalide (format international, ex. +33…).';
+        return 'Numéro tunisien invalide (format international, ex. +216…).';
       case 'operation-not-allowed':
         return 'Cette méthode de connexion est désactivée (activez le '
             'fournisseur dans la console Firebase → Authentication).';
@@ -93,7 +97,14 @@ class ErrorMapper {
   }
 
   static String _firestore(FirebaseException e) {
-    switch (e.code) {
+    switch (e.code.split('/').last) {
+      case 'no-app':
+        return 'Firebase n’est pas initialisé. Vérifiez la configuration '
+            'Firebase et relancez l’application avec le fichier .env.';
+      case 'invalid-api-key':
+      case 'api-key-not-valid':
+        return 'Configuration Firebase invalide : vérifiez la clé API Web '
+            'dans le fichier .env, puis relancez l’application.';
       case 'permission-denied':
         return 'Action non autorisée.';
       case 'not-found':

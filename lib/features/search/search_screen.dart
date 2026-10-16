@@ -330,10 +330,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           ),
           const SizedBox(width: AppSpacing.sm),
           _QuickFilterChip(
-            icon: Icons.euro_rounded,
-            label: '≤ 50€/h',
+            icon: Icons.payments_outlined,
+            label: '≤ 50 TND/h',
             selected: searchState.maxPrice == 50,
-            tooltip: 'Tarif maximum 50 €/h',
+            tooltip: 'Tarif maximum 50 TND/h',
             onTap: () => ref
                 .read(searchControllerProvider.notifier)
                 .applyFilters(
@@ -488,7 +488,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                     userAgentPackageName: 'com.fixnow.app',
                   ),
-                  // Marqueurs personnalisés : prix (« 45€/h ») + état
+                  // Marqueurs personnalisés : prix (« 45 TND/h ») + état
                   // en direct (point vert/orange).
                   fm.MarkerLayer(
                     markers: [
@@ -690,11 +690,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               const Text('Filtres avancés', style: AppTextStyles.h3),
               const SizedBox(height: AppSpacing.lg),
 
-              // ── Tarif max (0–100 €/h ; 100 = pas de filtre).
+              // ── Tarif max (0–100 TND/h ; 100 = pas de filtre).
               Text(
                 maxPrice >= 100
                     ? 'Tarif : tous les prix'
-                    : 'Tarif max : ${maxPrice.toStringAsFixed(0)} €/h',
+                    : 'Tarif max : ${maxPrice.toStringAsFixed(0)} TND/h',
                 style: AppTextStyles.bodyMedium,
               ),
               Slider(
@@ -702,7 +702,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 min: 15,
                 max: 100,
                 divisions: 17,
-                label: maxPrice >= 100 ? '∞' : '${maxPrice.toStringAsFixed(0)} €',
+                label: maxPrice >= 100
+                    ? '∞'
+                    : '${maxPrice.toStringAsFixed(0)} TND',
                 onChanged: (v) => setSheetState(() => maxPrice = v),
               ),
 
@@ -861,7 +863,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 }
 
-/// Marqueur de prix personnalisé (« 45€/h ») avec point de statut
+/// Marqueur de prix personnalisé (« 45 TND/h ») avec point de statut
 /// vert/orange — utilisé sur la mini-map.
 class _PriceMarker extends StatelessWidget {
   final double price;
@@ -899,7 +901,7 @@ class _PriceMarker extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           Text(
-            '${price.toStringAsFixed(0)}€/h',
+            '${price.toStringAsFixed(0)} TND/h',
             style: AppTextStyles.caption.copyWith(
               color: AppColors.primary,
               fontWeight: FontWeight.w800,

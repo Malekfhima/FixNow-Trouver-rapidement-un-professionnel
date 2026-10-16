@@ -136,7 +136,7 @@ class _NotificationTile extends ConsumerWidget {
     }
     // Même table de routage que le tap sur notification locale / push FCM.
     final isPro =
-        ref.read(userProfileProvider).valueOrNull?.isPro ?? false;
+        ref.read(userProfileProvider).value?.isPro ?? false;
     final location = resolveNotificationLocation(
       type: item.type.name,
       relatedId: item.relatedId,

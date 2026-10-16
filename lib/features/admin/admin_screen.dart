@@ -628,7 +628,7 @@ class _ProCard extends StatelessWidget {
                         style: AppTextStyles.bodyMedium
                             .copyWith(fontWeight: FontWeight.w700)),
                     Text(
-                      '${pro.city} · ${pro.categories.join(', ')} · ${pro.hourlyRate.toInt()} €/h',
+                      '${pro.city} · ${pro.categories.join(', ')} · ${pro.hourlyRate.toInt()} TND/h',
                       style: AppTextStyles.caption
                           .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),

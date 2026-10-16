@@ -14,9 +14,9 @@ devis, suivi des demandes, messagerie et avis.
 
 | Couche | Technologie |
 |---|---|
-| Application | Flutter ≥ 3.16 (Dart ≥ 3.2), Material 3 — CI : Flutter 3.44.9 |
-| Gestion d'état | Riverpod 2 (`StateNotifier`, `StreamProvider`) |
-| Navigation | go_router 14 (ShellRoute + barre de navigation, redirections par rôle) |
+| Application | Flutter ≥ 3.47 (Dart ≥ 3.13), Material 3 — CI : Flutter 3.47.6 |
+| Gestion d'état | Riverpod 3 (`StateNotifier` legacy, `StreamProvider`) |
+| Navigation | go_router 18 (ShellRoute + barre de navigation, redirections par rôle) |
 | Backend | Firebase (BaaS) — **plan Spark, 100 % gratuit** |
 | Base de données | Cloud Firestore (temps réel) |
 | Authentification | Firebase Auth — email/mot de passe, Google Sign-In, téléphone (SMS, désactivable) |
@@ -32,7 +32,7 @@ devis, suivi des demandes, messagerie et avis.
 
 ### Prérequis
 
-- [Flutter SDK](https://docs.flutter.dev/get-started/install) ≥ 3.16
+- [Flutter SDK](https://docs.flutter.dev/get-started/install) ≥ 3.47
 - Node.js ≥ 18 + Java ≥ 17 (émulateur Firebase, p. ex. le JDK d'Android Studio)
 - Firebase CLI : `npm install -g firebase-tools`
 
@@ -111,6 +111,12 @@ aucune clé n'est en dur dans le dépôt, et ``.env`` reste ignoré par Git.
 Après avoir modifié `.env`, arrêtez puis relancez l'application avec cette
 commande : les `--dart-define` sont intégrés à la compilation et ne sont pas
 rechargés à chaud.
+
+Dans VS Code, lancez **FixNow (Chrome)** ou **FixNow (appareil connecté)**
+depuis le panneau Exécuter et déboguer : ces profils transmettent
+automatiquement `.env`. Après un changement de code incompatible avec Hot
+Reload (par exemple les champs d'un widget `const`), faites un **Hot Restart**
+ou arrêtez puis relancez l'application.
 
 Gardes client conservées : **5 Mo max**, **images uniquement** ; messages d'erreur
 en français via `ErrorMapper`. Sans ces variables, l'app démarre mais l'upload

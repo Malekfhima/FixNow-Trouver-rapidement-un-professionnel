@@ -54,9 +54,9 @@ class HomeScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: AppSpacing.lg),
-                _buildHeader(context, ref, userProfile.valueOrNull),
+                _buildHeader(context, ref, userProfile.value),
                 const SizedBox(height: AppSpacing.xl),
-                _buildGreeting(context, userProfile.valueOrNull),
+                _buildGreeting(context, userProfile.value),
                 const SizedBox(height: AppSpacing.xl),
                 _buildSearchBar(context),
                 const SizedBox(height: AppSpacing.xl),
@@ -545,12 +545,12 @@ class HomeScreen extends ConsumerWidget {
       // `category` = nom exact utilisé dans Firestore (pro.categories) pour
       // que le filtre de l'écran Recherche fonctionne directement.
       // `badge` = micro-badge de tarif indicatif affiché au-dessus de
-      // l'icône pastel (spécification « dès 45€/h », « 24/7 »…).
-      _ServiceItem(Icons.plumbing_rounded, 'Plombier', AppColors.plomberie, AppColors.plomberieLight, 'Plomberie', 'dès 45€/h'),
-      _ServiceItem(Icons.electrical_services_rounded, 'Électricien', AppColors.electricite, AppColors.electriciteLight, 'Électricité', 'dès 50€/h'),
+      // l'icône pastel (spécification « dès 45 TND/h », « 24/7 »…).
+      _ServiceItem(Icons.plumbing_rounded, 'Plombier', AppColors.plomberie, AppColors.plomberieLight, 'Plomberie', 'dès 45 TND/h'),
+      _ServiceItem(Icons.electrical_services_rounded, 'Électricien', AppColors.electricite, AppColors.electriciteLight, 'Électricité', 'dès 50 TND/h'),
       _ServiceItem(Icons.carpenter_rounded, 'Menuisier', AppColors.menuiserie, AppColors.menuiserieLight, 'Menuiserie', 'sur mesure'),
-      _ServiceItem(Icons.format_paint_rounded, 'Peintre', AppColors.peinture, AppColors.peintureLight, 'Peinture', 'dès 35€/h'),
-      _ServiceItem(Icons.construction_rounded, 'Maçon', AppColors.maconnerie, AppColors.maconnerieLight, 'Maçonnerie', 'dès 40€/h'),
+      _ServiceItem(Icons.format_paint_rounded, 'Peintre', AppColors.peinture, AppColors.peintureLight, 'Peinture', 'dès 35 TND/h'),
+      _ServiceItem(Icons.construction_rounded, 'Maçon', AppColors.maconnerie, AppColors.maconnerieLight, 'Maçonnerie', 'dès 40 TND/h'),
       _ServiceItem(Icons.build_circle_rounded, 'Soudeur', AppColors.soudure, AppColors.soudureLight, 'Soudure', 'sur devis'),
       _ServiceItem(Icons.home_repair_service_rounded, 'Couvreur', AppColors.couverture, AppColors.couvertureLight, 'Couverture', '24/7'),
       _ServiceItem(Icons.more_horiz_rounded, 'Voir plus', Theme.of(context).colorScheme.onSurfaceVariant, AppColors.soudureLight, null, '+14 métiers'),
@@ -812,7 +812,7 @@ class _LiveProsChip extends StatelessWidget {
 /// Carte de réassurance FixNow — 3 piliers affichés en bas de l'accueil :
 /// 1. Artisans vérifiés (SIRET contrôlé) ;
 /// 2. Devis transparent (sans frais cachés) ;
-/// 3. Assurance AXA jusqu'à 5 000 €.
+/// 3. Assurance AXA selon les conditions du contrat.
 ///
 /// Le fond suit la surface du thème ; le mode sombre reste lisible
 /// (icônes sur `primaryContainer`, textes adaptés à la luminosité).
@@ -833,7 +833,7 @@ class FixNowGuaranteeCard extends StatelessWidget {
     (
       icon: Icons.verified_user_rounded,
       title: 'Assurance AXA',
-      detail: 'Jusqu\'à 5 000 € couverts par intervention',
+      detail: 'Couverture selon les conditions du contrat',
     ),
   ];
 
@@ -932,7 +932,7 @@ class _ServiceItem {
   final Color bgColor;
   final String? category;
 
-  /// Micro-badge de tarif indicatif (ex. « dès 45€/h », « 24/7 »).
+  /// Micro-badge de tarif indicatif (ex. « dès 45 TND/h », « 24/7 »).
   final String? badge;
   _ServiceItem(this.icon, this.label, this.color, this.bgColor, this.category,
       this.badge);

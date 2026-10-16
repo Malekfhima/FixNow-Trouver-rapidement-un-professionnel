@@ -20,22 +20,19 @@ class HomeShellScreen extends StatelessWidget {
 
   int _currentIndex(BuildContext context) {
     final location = GoRouterState.of(context).matchedLocation;
-    if (location.startsWith('/')) {
-      if (location == '/') return 0;
-      if (location.startsWith('/chat')) return 1;
-      if (location.startsWith('/orders')) return 2;
-      if (location.startsWith('/profile')) return 3;
-    }
+    if (location == '/search') return 1;
+    if (location.startsWith('/orders')) return 2;
+    if (location.startsWith('/profile')) return 3;
     return 0;
   }
 
   void _onTap(BuildContext context, int index) {
     switch (index) {
       case 0:
-        context.go('/');
+        context.go('/home');
         break;
       case 1:
-        context.go('/chat');
+        context.go('/search');
         break;
       case 2:
         context.go('/orders');

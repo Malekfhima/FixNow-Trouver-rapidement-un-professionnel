@@ -210,8 +210,7 @@ void main() {
 
       await tester
           .pumpWidget(_wrap(const NotificationsScreen(), fake, user: user));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pumpAndSettle();
 
       expect(find.text('Réessayer'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -234,6 +233,11 @@ void main() {
       // Galerie photos : une image réseau affichée pour la photo de la demande.
       expect(find.byType(CachedNetworkImage), findsOneWidget);
 
+      await tester.scrollUntilVisible(
+        find.textContaining('Le paiement en ligne n’est pas disponible.'),
+        160,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(
         find.textContaining('Le paiement en ligne n’est pas disponible.'),
         findsOneWidget,
@@ -253,6 +257,11 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
+      await tester.scrollUntilVisible(
+        find.textContaining('Le paiement en ligne n’est pas disponible.'),
+        160,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(
         find.textContaining('Le paiement en ligne n’est pas disponible.'),
         findsOneWidget,
@@ -324,8 +333,7 @@ void main() {
 
       await tester
           .pumpWidget(_wrap(const ProReviewsScreen(), fake, user: user));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pumpAndSettle();
 
       expect(find.text('Réessayer'), findsOneWidget);
       expect(tester.takeException(), isNull);

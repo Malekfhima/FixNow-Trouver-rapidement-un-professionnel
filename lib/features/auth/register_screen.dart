@@ -8,10 +8,13 @@ import 'package:fixnow/core/config/app_runtime.dart' show phoneAuthEnabled;
 import 'package:fixnow/core/theme/app_theme.dart';
 import 'package:fixnow/core/widgets/app_alerts.dart';
 import 'package:fixnow/core/widgets/primary_button.dart';
+import 'package:fixnow/core/utils/tunisia_phone_number.dart';
 import 'package:fixnow/core/utils/validators.dart';
 import 'package:fixnow/features/auth/auth_controller.dart';
 import 'package:fixnow/services/firebase_auth_service.dart';
 import 'package:fixnow/services/firestore_service.dart';
+import 'package:geocoding/geocoding.dart';
+import 'package:geolocator/geolocator.dart';
 
 /// Registration screen.
 class RegisterScreen extends ConsumerStatefulWidget {
@@ -23,8 +26,11 @@ class RegisterScreen extends ConsumerStatefulWidget {
 
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
+  final _firstNameController = TextEditingController();
+  final _lastNameController = TextEditingController();
   final _emailController = TextEditingController();
+  final _postalCodeController = TextEditingController();
+  final _cityController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   final _phoneController = TextEditingController();
@@ -32,6 +38,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   bool _isPro = false;
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
+  bool _acceptedTerms = false;
 
   // ── Étape 2 (optionnelle) : liaison du numéro au compte ───────
   bool _linkStep = false;
@@ -42,8 +49,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   @override
   void dispose() {
-    _nameController.dispose();
+    _firstNameController.dispose();
+    _lastNameController.dispose();
     _emailController.dispose();
+    _postalCodeController.dispose();
+    _cityController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     _phoneController.dispose();
@@ -52,46 +62,96 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   Future<void> _register() async {
-    if (_formKey.currentState?.validate() ?? false) {
-      final phone = phoneAuthEnabled ? _phoneController.text.trim() : '';
-      final success =
-          await ref.read(authControllerProvider.notifier).register(
-                name: _nameController.text.trim(),
-                email: _emailController.text.trim(),
-                password: _passwordController.text,
-                asPro: _isPro,
-              );
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!_acceptedTerms) {
+      AppAlerts.error(context,
+          'Veuillez accepter les CGU et la politique de confidentialité.');
+      return;
+    }
+    final enteredPhone = _phoneController.text.trim();
+    final phone =
+        phoneAuthEnabled ? TunisiaPhoneNumber.normalize(enteredPhone)! : '';
+    final success = await ref.read(authControllerProvider.notifier).register(
+          name:
+              '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}',
+          email: _emailController.text.trim(),
+          password: _passwordController.text,
+          asPro: _isPro,
+          phone: TunisiaPhoneNumber.normalize(enteredPhone)!,
+          postalCode: _postalCodeController.text.trim(),
+          city: _cityController.text.trim(),
+        );
 
-      if (success && mounted) {
-        if (phone.isNotEmpty) {
-          // Étape 2 : lier le numéro au compte (réinitialisation SMS).
-          setState(() {
-            _pendingPhone = phone;
-            _linkStep = true;
-          });
-          AppAlerts.success(
-            context,
-            'Compte créé ! Vérifiez votre numéro pour pouvoir '
-            'réinitialiser votre mot de passe par SMS.',
-          );
-          return;
-        }
+    if (success && mounted) {
+      if (phone.isNotEmpty) {
+        setState(() {
+          _pendingPhone = phone;
+          _linkStep = true;
+        });
         AppAlerts.success(
           context,
-          'Compte créé ! Un email de vérification vient de vous être envoyé '
-          '(pensez à vérifier vos spams).',
+          'Compte créé ! Vérifiez votre numéro pour pouvoir '
+          'réinitialiser votre mot de passe par SMS.',
         );
-        context.go('/');
-      } else if (mounted) {
-        final error = ref.read(authControllerProvider).error;
-        AppAlerts.error(context, error ?? "Échec de l'inscription");
+        return;
       }
+      AppAlerts.success(
+        context,
+        'Compte créé ! Un email de vérification vient de vous être envoyé '
+        '(pensez à vérifier vos spams).',
+      );
+      context.go('/');
+    } else if (mounted) {
+      final error = ref.read(authControllerProvider).error;
+      AppAlerts.error(context, error ?? "Échec de l'inscription");
     }
+  }
+
+  Future<void> _useGps() async {
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        throw StateError(
+            'Autorisez la localisation pour compléter votre commune.');
+      }
+      final position = await Geolocator.getCurrentPosition();
+      final places = await Geocoding().placemarkFromCoordinates(
+        position.latitude,
+        position.longitude,
+      );
+      if (places.isNotEmpty && mounted) {
+        setState(() {
+          _postalCodeController.text = places.first.postalCode ?? '';
+          _cityController.text =
+              places.first.locality ?? places.first.subAdministrativeArea ?? '';
+        });
+      }
+    } catch (error) {
+      if (mounted) AppAlerts.fromError(context, error);
+    }
+  }
+
+  int get _passwordStrength {
+    final password = _passwordController.text;
+    return [
+      password.length >= 8,
+      RegExp(r'\d').hasMatch(password),
+      RegExp(r'[A-Z]').hasMatch(password),
+    ].where((valid) => valid).length;
   }
 
   /// Création de compte avec Google (aucun mot de passe : le profil
   /// Firestore est créé par le contrôleur, comme à la connexion).
   Future<void> _registerWithGoogle() async {
+    if (!_acceptedTerms) {
+      AppAlerts.error(context,
+          'Veuillez accepter les CGU et la politique de confidentialité.');
+      return;
+    }
     final success =
         await ref.read(authControllerProvider.notifier).signInWithGoogle();
     if (!mounted) return;
@@ -226,7 +286,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     .copyWith(color: cs.onSurfaceVariant),
               ),
               const SizedBox(height: AppSpacing.xxxxl),
-
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(AppSpacing.lg),
@@ -254,7 +313,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-
               TextField(
                 controller: _smsController,
                 keyboardType: TextInputType.number,
@@ -270,7 +328,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-
               PrimaryButton(
                 label: 'Vérifier et lier',
                 isLoading: _verifyInProgress || authState.isLoading,
@@ -279,7 +336,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     : _submitCode,
               ),
               const SizedBox(height: AppSpacing.md),
-
               Center(
                 child: TextButton(
                   onPressed: _verifyInProgress ? null : _requestCode,
@@ -294,9 +350,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               ),
               Center(
                 child: TextButton(
-                  onPressed: _verifyInProgress
-                      ? null
-                      : () => context.go('/'),
+                  onPressed: _verifyInProgress ? null : () => context.go('/'),
                   child: Text(
                     'Passer pour l’instant',
                     style: AppTextStyles.bodyMedium.copyWith(
@@ -365,17 +419,54 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 ),
                 const SizedBox(height: AppSpacing.xxxxl),
 
-                // ── Name ────────────────────────────────────────
-                TextFormField(
-                  controller: _nameController,
-                  validator: (v) => Validators.required(v, 'Le nom'),
-                  textInputAction: TextInputAction.next,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(
-                    hintText: 'Nom complet',
-                    prefixIcon: Icon(Icons.person_outline),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  decoration: BoxDecoration(
+                    color: cs.primaryContainer.withValues(alpha: .65),
+                    borderRadius: AppRadius.lgAll,
                   ),
+                  child: const Row(children: [
+                    Icon(Icons.shield_outlined, color: AppColors.primary),
+                    SizedBox(width: AppSpacing.md),
+                    Expanded(
+                        child: Text(
+                            '100% sans carte bancaire à l’inscription. Le règlement s’effectue après devis auprès du technicien.')),
+                  ]),
                 ),
+                const SizedBox(height: AppSpacing.lg),
+
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('Particulier')),
+                    ButtonSegment(value: true, label: Text('Artisan Pro')),
+                  ],
+                  selected: {_isPro},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (selection) =>
+                      setState(() => _isPro = selection.first),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+
+                Row(children: [
+                  Expanded(
+                      child: TextFormField(
+                    controller: _firstNameController,
+                    validator: (v) => Validators.required(v, 'Le prénom'),
+                    textInputAction: TextInputAction.next,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(labelText: 'Prénom'),
+                  )),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                      child: TextFormField(
+                    controller: _lastNameController,
+                    validator: (v) => Validators.required(v, 'Le nom'),
+                    textInputAction: TextInputAction.next,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(labelText: 'Nom'),
+                  )),
+                ]),
                 const SizedBox(height: AppSpacing.lg),
 
                 // ── Email ───────────────────────────────────────
@@ -391,12 +482,63 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 ),
                 const SizedBox(height: AppSpacing.lg),
 
+                // ── Phone ───────────────────────────────────────
+                TextFormField(
+                  controller: _phoneController,
+                  keyboardType: TextInputType.phone,
+                  textInputAction: TextInputAction.next,
+                  validator: (value) {
+                    return TunisiaPhoneNumber.validate(value);
+                  },
+                  decoration: const InputDecoration(
+                    hintText: 'Téléphone mobile (+216)',
+                    prefixIcon: Icon(Icons.phone_outlined),
+                    suffixIcon: phoneAuthEnabled
+                        ? Padding(
+                            padding: EdgeInsets.all(AppSpacing.sm),
+                            child: Chip(label: Text('Alertes SMS 24/7')),
+                          )
+                        : Padding(
+                            padding: EdgeInsets.all(AppSpacing.sm),
+                            child: Chip(label: Text('Alertes SMS')),
+                          ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Les alertes d’intervention et la réinitialisation par SMS dépendent de la disponibilité du service téléphonique.',
+                  style: AppTextStyles.caption
+                      .copyWith(color: cs.onSurfaceVariant),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Row(children: [
+                  Expanded(
+                      child: TextFormField(
+                    controller: _postalCodeController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Code postal'),
+                  )),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                      child: TextFormField(
+                    controller: _cityController,
+                    decoration: const InputDecoration(labelText: 'Commune'),
+                  )),
+                  IconButton(
+                      onPressed: _useGps,
+                      tooltip: 'Localiser',
+                      icon: const Icon(Icons.my_location,
+                          color: AppColors.primary)),
+                ]),
+                const SizedBox(height: AppSpacing.lg),
+
                 // ── Password ────────────────────────────────────
                 TextFormField(
                   controller: _passwordController,
                   validator: Validators.password,
                   obscureText: _obscurePassword,
                   textInputAction: TextInputAction.next,
+                  onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
                     hintText: 'Mot de passe',
                     prefixIcon: const Icon(Icons.lock_outline),
@@ -406,11 +548,40 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             ? Icons.visibility_off_outlined
                             : Icons.visibility_outlined,
                       ),
-                      onPressed: () => setState(
-                          () => _obscurePassword = !_obscurePassword),
+                      onPressed: () =>
+                          setState(() => _obscurePassword = !_obscurePassword),
                     ),
                   ),
                 ),
+                const SizedBox(height: AppSpacing.sm),
+                LinearProgressIndicator(
+                  value: _passwordStrength / 3,
+                  color: _passwordStrength == 3
+                      ? AppColors.success
+                      : _passwordStrength == 2
+                          ? AppColors.warning
+                          : AppColors.error,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                    _passwordStrength == 3
+                        ? 'Mot de passe fort'
+                        : _passwordStrength == 2
+                            ? 'Mot de passe moyen'
+                            : 'Mot de passe faible',
+                    style: AppTextStyles.caption),
+                Wrap(spacing: AppSpacing.md, children: [
+                  _PasswordRule(
+                      label: '8 caractères',
+                      valid: _passwordController.text.length >= 8),
+                  _PasswordRule(
+                      label: 'Un chiffre',
+                      valid: RegExp(r'\d').hasMatch(_passwordController.text)),
+                  _PasswordRule(
+                      label: 'Une majuscule',
+                      valid:
+                          RegExp(r'[A-Z]').hasMatch(_passwordController.text)),
+                ]),
                 const SizedBox(height: AppSpacing.lg),
 
                 // ── Confirm password ────────────────────────────
@@ -437,83 +608,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 ),
                 const SizedBox(height: AppSpacing.lg),
 
-                // ── Phone (optionnel) : réinitialisation par SMS ──
-                if (phoneAuthEnabled) ...[
-                  TextFormField(
-                    controller: _phoneController,
-                    keyboardType: TextInputType.phone,
-                    textInputAction: TextInputAction.next,
-                    validator: (value) {
-                      final text = value?.trim() ?? '';
-                      if (text.isEmpty) return null; // champ facultatif
-                      final digits = text.replaceAll(RegExp(r'[^0-9]'), '');
-                      if (digits.length < 8) {
-                        return 'Numéro invalide (ex. +33 6 12 34 56 78)';
-                      }
-                      return null;
-                    },
-                    decoration: const InputDecoration(
-                      hintText: 'Téléphone (optionnel) — ex. +33 6 12 34 56 78',
-                      prefixIcon: Icon(Icons.phone_outlined),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'Facultatif : vérifié par SMS, il vous permettra de '
-                    'réinitialiser votre mot de passe par téléphone.',
-                    key: const ValueKey('phone-hint'),
-                    style: AppTextStyles.bodySmall
-                        .copyWith(color: cs.onSurfaceVariant),
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                ],
-
-                // ── Account type selector ───────────────────────
-                Text(
-                  'Type de compte',
-                  style: AppTextStyles.labelLarge.copyWith(
-                    color: cs.onSurfaceVariant,
-                  ),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _acceptedTerms,
+                  onChanged: (value) =>
+                      setState(() => _acceptedTerms = value ?? false),
+                  title: const Text(
+                      'J’accepte les CGU et la politique de confidentialité.'),
+                  controlAffinity: ListTileControlAffinity.leading,
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                Container(
-                  decoration: BoxDecoration(
-                    color: cs.surfaceContainerLowest,
-                    borderRadius: AppRadius.lgAll,
-                    border: Border.all(color: cs.outlineVariant),
-                  ),
-                  child: RadioGroup<bool>(
-                    groupValue: _isPro,
-                    onChanged: (v) => setState(() => _isPro = v ?? false),
-                    child: Column(
-                      children: [
-                        _AccountTypeTile(
-                          title: 'Je suis client',
-                          subtitle: 'Je cherche un professionnel',
-                          icon: Icons.person_outline,
-                          selected: !_isPro,
-                          onTap: () => setState(() => _isPro = false),
-                          isFirst: true,
-                        ),
-                        Divider(
-                          height: 1,
-                          color: cs.outlineVariant,
-                          indent: AppSpacing.xl,
-                        ),
-                        _AccountTypeTile(
-                          title: 'Je suis professionnel',
-                          subtitle:
-                              "Je propose mes services (validation par l'équipe)",
-                          icon: Icons.work_outline,
-                          selected: _isPro,
-                          onTap: () => setState(() => _isPro = true),
-                          isLast: true,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xxl),
 
                 // ── Divider ─────────────────────────────────────
                 Row(
@@ -557,7 +660,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
                 // ── Submit ──────────────────────────────────────
                 PrimaryButton(
-                  label: "S'inscrire",
+                  label: 'Créer mon compte sans frais',
                   isLoading: authState.isLoading,
                   onPressed: _register,
                 ),
@@ -567,7 +670,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 Center(
                   child: Text.rich(
                     TextSpan(
-                      text: 'Déjà un compte ? ',
+                      text: 'Vous possédez déjà un compte ? ',
                       style: AppTextStyles.bodyMedium.copyWith(
                         color: cs.onSurfaceVariant,
                       ),
@@ -579,7 +682,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             fontWeight: FontWeight.w600,
                           ),
                           recognizer: TapGestureRecognizer()
-                            ..onTap = () => context.pop(),
+                            ..onTap = () => context.go('/login'),
                         ),
                       ],
                     ),
@@ -594,85 +697,20 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 }
 
-/// A selectable tile for the account type radio group.
-class _AccountTypeTile extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-  final bool isFirst;
-  final bool isLast;
-
-  const _AccountTypeTile({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-    this.isFirst = false,
-    this.isLast = false,
-  });
+class _PasswordRule extends StatelessWidget {
+  final String label;
+  final bool valid;
+  const _PasswordRule({required this.label, required this.valid});
 
   @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Material(
-      color: selected
-          ? cs.primaryContainer.withValues(alpha: 0.5)
-          : Colors.transparent,
-      borderRadius: BorderRadius.vertical(
-        top: isFirst ? const Radius.circular(AppRadius.lg) : Radius.zero,
-        bottom: isLast ? const Radius.circular(AppRadius.lg) : Radius.zero,
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.vertical(
-          top: isFirst ? const Radius.circular(AppRadius.lg) : Radius.zero,
-          bottom: isLast ? const Radius.circular(AppRadius.lg) : Radius.zero,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.md,
-          ),
-          child: Row(
-            children: [
-              Icon(
-                icon,
-                size: 22,
-                color: selected ? cs.primary : cs.onSurfaceVariant,
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: AppTextStyles.bodyMedium.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: cs.onSurface,
-                      ),
-                    ),
-                    Text(
-                      subtitle,
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Radio<bool>(
-                value: selected,
-                activeColor: cs.primary,
-                visualDensity: VisualDensity.compact,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(valid ? Icons.check_circle : Icons.circle_outlined,
+            size: 14,
+            color: valid
+                ? AppColors.success
+                : Theme.of(context).colorScheme.onSurfaceVariant),
+        const SizedBox(width: 4),
+        Text(label, style: AppTextStyles.caption),
+      ]);
 }

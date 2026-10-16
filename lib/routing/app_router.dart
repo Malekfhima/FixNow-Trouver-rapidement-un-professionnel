@@ -9,6 +9,9 @@ import 'package:fixnow/features/chat/chat_controller.dart';
 import 'package:fixnow/features/auth/login_screen.dart';
 import 'package:fixnow/features/auth/register_screen.dart';
 import 'package:fixnow/features/auth/forgot_password_screen.dart';
+import 'package:fixnow/features/auth/otp_verification_screen.dart';
+import 'package:fixnow/features/auth/reset_password_screen.dart';
+import 'package:fixnow/features/auth/password_reset_success_screen.dart';
 import 'package:fixnow/features/auth/phone_auth_screen.dart';
 import 'package:fixnow/features/onboarding/onboarding_screen.dart';
 import 'package:fixnow/features/home/home_shell_screen.dart';
@@ -23,6 +26,7 @@ import 'package:fixnow/features/client_dashboard/order_detail_screen.dart';
 import 'package:fixnow/features/profile/profile_screen.dart';
 import 'package:fixnow/features/profile/profile_edit_screen.dart';
 import 'package:fixnow/features/profile/addresses_screen.dart';
+import 'package:fixnow/features/profile/widgets/add_address_modal.dart';
 import 'package:fixnow/features/review/review_screen.dart';
 import 'package:fixnow/features/notifications/notifications_screen.dart';
 import 'package:fixnow/features/admin/admin_screen.dart';
@@ -39,21 +43,25 @@ class RoutePaths {
   static const login = '/login';
   static const register = '/register';
   static const forgotPassword = '/forgot-password';
+  static const otpVerification = '/otp-verification';
+  static const resetPassword = '/reset-password';
+  static const passwordResetSuccess = '/password-reset-success';
   static const phoneAuth = '/phone-auth';
-  static const home = '/';
+  static const home = '/home';
   static const search = '/search';
-  static const proProfile = '/pro/:proId';
-  static const booking = '/booking/:requestId';
+  static const proProfile = '/pros/:proId';
+  static const booking = '/booking/:proId';
   static const chatList = '/chat';
   static const chatDetail = '/chat/:chatId';
   static const orders = '/orders';
-  static const orderDetail = '/orders/:requestId';
+  static const orderDetail = '/orders/:orderId';
   static const profile = '/profile';
   static const newChat = '/chat/new';
   static const bookingNew = '/booking/new';
   static const notifications = '/notifications';
   static const profileEdit = '/profile/edit';
-  static const addresses = '/profile/addresses';
+  static const addresses = '/addresses';
+  static const addAddress = '/addresses/add';
   static const review = '/review/:requestId';
   static const admin = '/admin';
 }
@@ -88,21 +96,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final profileAsync = ref.read(userProfileProvider);
 
       // Resolve the signed-in user's capabilities (null when logged out).
-      final user = profileAsync.valueOrNull;
+      final user = profileAsync.value;
       final UserRole? role = user?.role;
       final bool isPro = user?.isPro ?? false;
-      final isLoggedIn = authState.valueOrNull != null;
+      final isLoggedIn = authState.value != null;
 
       // While the Firestore profile is loading for a signed-in user, render the
       // current route without redirecting (avoids flicker to /login).
       final profileLoading = isLoggedIn && profileAsync.isLoading;
 
       final location = state.matchedLocation;
+      if (location == '/') return RoutePaths.home;
       final isOnboarding = location == RoutePaths.onboarding;
-      final isAuthRoute =
-          location == RoutePaths.login ||
+      final isAuthRoute = location == RoutePaths.login ||
           location == RoutePaths.register ||
           location == RoutePaths.forgotPassword ||
+          location == RoutePaths.otpVerification ||
+          location == RoutePaths.resetPassword ||
+          location == RoutePaths.passwordResetSuccess ||
           location == RoutePaths.phoneAuth;
 
       // Firebase not configured: leave everything accessible (dev mode).
@@ -124,6 +135,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       // Logged in: keep auth pages out of the way until the profile is known.
       if (profileLoading) return null;
+      // Phone recovery signs into the existing phone-linked account after
+      // Firebase verifies the OTP; keep this route open to set a new password.
+      if (location == RoutePaths.otpVerification &&
+          state.uri.queryParameters['purpose'] == 'recovery') {
+        return null;
+      }
+      if (location == RoutePaths.resetPassword ||
+          location == RoutePaths.passwordResetSuccess) {
+        return null;
+      }
       if (isAuthRoute) return RoutePaths.home;
 
       // Role-based guards (rules Firestore remain the real enforcement).
@@ -157,11 +178,36 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const ForgotPasswordScreen(),
       ),
       GoRoute(
+        path: RoutePaths.otpVerification,
+        builder: (context, state) => OtpVerificationScreen(
+          phoneNumber: state.uri.queryParameters['phone'] ?? '',
+        ),
+      ),
+      GoRoute(
+        path: RoutePaths.resetPassword,
+        builder: (context, state) => ResetPasswordScreen(
+          actionCode: state.uri.queryParameters['oobCode'] ??
+              state.uri.queryParameters['code'] ??
+              '',
+        ),
+      ),
+      GoRoute(
+        path: RoutePaths.passwordResetSuccess,
+        builder: (context, state) => const PasswordResetSuccessScreen(),
+      ),
+      GoRoute(
         path: RoutePaths.phoneAuth,
-        builder: (context, state) => const PhoneAuthScreen(),
+        builder: (context, state) => PhoneAuthScreen(
+          initialPhone: state.uri.queryParameters['phone'],
+        ),
       ),
 
-      // Shell route with bottom navigation
+      GoRoute(
+        path: '/',
+        redirect: (context, state) => RoutePaths.home,
+      ),
+
+      // Shell route with the four primary destinations.
       ShellRoute(
         builder: (context, state, child) => HomeShellScreen(child: child),
         routes: [
@@ -170,8 +216,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const HomeScreen(),
           ),
           GoRoute(
-            path: RoutePaths.chatList,
-            builder: (context, state) => const ChatListScreen(),
+            path: RoutePaths.search,
+            builder: (context, state) => const SearchScreen(),
           ),
           GoRoute(
             path: RoutePaths.orders,
@@ -185,8 +231,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
 
       GoRoute(
-        path: RoutePaths.search,
-        builder: (context, state) => const SearchScreen(),
+        path: RoutePaths.chatList,
+        builder: (context, state) => const ChatListScreen(),
       ),
       GoRoute(
         path: RoutePaths.proProfile,
@@ -196,10 +242,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
+        path: '/pro/:proId',
+        builder: (context, state) => ProProfileScreen(
+          proId: state.pathParameters['proId']!,
+        ),
+      ),
+      GoRoute(
         path: RoutePaths.booking,
         builder: (context, state) {
-          final requestId = state.pathParameters['requestId'];
-          return BookingScreen(requestId: requestId);
+          return BookingScreen(
+            proId: state.pathParameters['proId'],
+          );
         },
       ),
       GoRoute(
@@ -214,7 +267,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RoutePaths.orderDetail,
         builder: (context, state) {
-          final requestId = state.pathParameters['requestId']!;
+          final requestId = state.pathParameters['orderId']!;
           return OrdersDetailScreen(requestId: requestId);
         },
       ),
@@ -235,6 +288,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RoutePaths.addresses,
         builder: (context, state) => const AddressesScreen(),
+      ),
+      GoRoute(
+        path: '/profile/addresses',
+        redirect: (context, state) => RoutePaths.addresses,
+      ),
+      GoRoute(
+        path: RoutePaths.addAddress,
+        builder: (context, state) => Scaffold(
+          appBar: AppBar(title: const Text('Nouvelle adresse')),
+          body: const AddAddressModal(),
+        ),
       ),
 
       // Review (rate a completed request)

@@ -270,7 +270,7 @@ class _ProProfileEditScreenState extends ConsumerState<ProProfileEditScreen> {
                         const SizedBox(height: AppSpacing.xl),
 
                         // ── Hourly rate ─────────────────────────────
-                        const Text('Tarif horaire (€)',
+                        const Text('Tarif horaire (TND)',
                             style: AppTextStyles.h4),
                         const SizedBox(height: AppSpacing.md),
                         TextFormField(
@@ -287,7 +287,7 @@ class _ProProfileEditScreenState extends ConsumerState<ProProfileEditScreen> {
                           },
                           decoration: const InputDecoration(
                             hintText: 'Ex : 45',
-                            prefixIcon: Icon(Icons.euro),
+                            prefixIcon: Icon(Icons.payments_outlined),
                           ),
                         ),
                         const SizedBox(height: AppSpacing.xl),

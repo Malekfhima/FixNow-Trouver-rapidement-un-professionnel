@@ -138,7 +138,7 @@ class ProCard extends StatelessWidget {
                       Text(
                         price == 0
                             ? 'Sur devis'
-                            : '${price.toStringAsFixed(0)} € / heure',
+                            : '${price.toStringAsFixed(0)} TND / heure',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.bodySmall.copyWith(

@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fixnow/services/firestore_service.dart';
 import 'package:fixnow/models/professional_model.dart';

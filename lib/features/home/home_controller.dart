@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:fixnow/core/services/error_mapper.dart';
 import 'package:fixnow/services/firestore_service.dart';
 import 'package:fixnow/services/firebase_auth_service.dart';
@@ -66,7 +67,7 @@ final userProfileProvider = StreamProvider<AppUser?>((ref) {
   final authState = ref.watch(authStateProvider);
   final firestoreService = ref.watch(firestoreServiceProvider);
   
-  final user = authState.valueOrNull;
+  final user = authState.value;
   if (user == null) return Stream.value(null);
   
   return firestoreService.userStream(user.uid);

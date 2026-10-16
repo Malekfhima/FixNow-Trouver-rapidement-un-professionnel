@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:fixnow/core/services/error_mapper.dart';
 import 'package:fixnow/services/firestore_service.dart';
 import 'package:fixnow/services/firebase_auth_service.dart';
@@ -162,7 +163,7 @@ class ProRequestsController extends StateNotifier<ProRequestsState> {
           type: NotificationType.quoteReceived,
           relatedId: request.id,
           title: NotificationCopy.titleFor(NotificationType.quoteReceived),
-          body: 'Devis de ${price.toStringAsFixed(0)} €'
+          body: 'Devis de ${price.toStringAsFixed(0)} TND'
               '${note.isNotEmpty ? ' — $note' : ''}',
         );
       }

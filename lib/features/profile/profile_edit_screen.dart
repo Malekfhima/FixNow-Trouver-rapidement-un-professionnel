@@ -31,7 +31,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
   @override
   void initState() {
     super.initState();
-    final user = ref.read(userProfileProvider).valueOrNull;
+    final user = ref.read(userProfileProvider).value;
     _nameController.text = user?.name ?? '';
     _phoneController.text = user?.phone ?? '';
     _avatarUrl = user?.avatarUrl;
@@ -59,7 +59,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
   Future<void> _save() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    final user = ref.read(userProfileProvider).valueOrNull;
+    final user = ref.read(userProfileProvider).value;
     if (user == null) return;
 
     setState(() => _saving = true);
@@ -101,7 +101,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final user = ref.watch(userProfileProvider).valueOrNull;
+    final user = ref.watch(userProfileProvider).value;
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:fixnow/core/theme/app_theme.dart';
 import 'package:fixnow/core/widgets/app_alerts.dart';
 import 'package:fixnow/core/widgets/primary_button.dart';
+import 'package:fixnow/core/utils/tunisia_phone_number.dart';
 import 'package:fixnow/features/auth/auth_controller.dart';
 import 'package:fixnow/services/firebase_auth_service.dart';
 import 'package:fixnow/services/firestore_service.dart';
@@ -12,7 +13,8 @@ import 'package:fixnow/models/user_model.dart';
 
 /// Écran de connexion par téléphone (OTP).
 class PhoneAuthScreen extends ConsumerStatefulWidget {
-  const PhoneAuthScreen({super.key});
+  final String? initialPhone;
+  const PhoneAuthScreen({super.key, this.initialPhone});
 
   @override
   ConsumerState<PhoneAuthScreen> createState() => _PhoneAuthScreenState();
@@ -35,15 +37,25 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen> {
     super.dispose();
   }
 
+  @override
+  void initState() {
+    super.initState();
+    _phoneController.text = TunisiaPhoneNumber.normalize(widget.initialPhone) ??
+        widget.initialPhone ??
+        '';
+  }
+
   Future<void> _requestCode() async {
     if (_formKey.currentState?.validate() ?? false) {
+      final phoneNumber = TunisiaPhoneNumber.normalize(_phoneController.text);
+      if (phoneNumber == null) return;
       setState(() {
         _verifyInProgress = true;
       });
 
       try {
         await ref.read(firebaseAuthServiceProvider).verifyPhoneNumber(
-              phoneNumber: _phoneController.text.trim(),
+              phoneNumber: phoneNumber,
               onCompleted: (credential) {
                 // auto-login si le SMS arrive avant le timeout
                 _verifyInProgress = false;
@@ -208,19 +220,14 @@ class _PhoneAuthScreenState extends ConsumerState<PhoneAuthScreen> {
               TextFormField(
                 controller: _phoneController,
                 validator: (v) {
-                  final digits =
-                      v?.replaceAll(RegExp(r'[^0-9]'), '') ?? '';
-                  if (digits.length < 8) {
-                    return 'Numéro invalide (ex. +33 6 12 34 56 78)';
-                  }
-                  return null;
+                  return TunisiaPhoneNumber.validate(v);
                 },
                 keyboardType: TextInputType.phone,
                 enabled: !_smsSent,
                 textInputAction: TextInputAction.done,
                 onFieldSubmitted: (_) => _requestCode(),
                 decoration: const InputDecoration(
-                  hintText: '+33 6 12 34 56 78',
+                  hintText: '+216 12 345 678',
                   prefixIcon: Icon(Icons.phone_outlined),
                 ),
               ),
@@ -381,12 +388,9 @@ class _StepIndicator extends StatelessWidget {
             Expanded(
               child: Container(
                 height: 2,
-                margin:
-                    const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                margin: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
                 decoration: BoxDecoration(
-                  color: i <= currentStep
-                      ? cs.primary
-                      : cs.outlineVariant,
+                  color: i <= currentStep ? cs.primary : cs.outlineVariant,
                   borderRadius: AppRadius.fullAll,
                 ),
               ),
@@ -398,9 +402,8 @@ class _StepIndicator extends StatelessWidget {
                 width: 28,
                 height: 28,
                 decoration: BoxDecoration(
-                  color: i <= currentStep
-                      ? cs.primary
-                      : cs.surfaceContainerHigh,
+                  color:
+                      i <= currentStep ? cs.primary : cs.surfaceContainerHigh,
                   shape: BoxShape.circle,
                 ),
                 child: Center(
@@ -423,12 +426,9 @@ class _StepIndicator extends StatelessWidget {
               Text(
                 steps[i],
                 style: AppTextStyles.bodySmall.copyWith(
-                  color: i <= currentStep
-                      ? cs.primary
-                      : cs.onSurfaceVariant,
-                  fontWeight: i <= currentStep
-                      ? FontWeight.w600
-                      : FontWeight.w400,
+                  color: i <= currentStep ? cs.primary : cs.onSurfaceVariant,
+                  fontWeight:
+                      i <= currentStep ? FontWeight.w600 : FontWeight.w400,
                 ),
               ),
             ],

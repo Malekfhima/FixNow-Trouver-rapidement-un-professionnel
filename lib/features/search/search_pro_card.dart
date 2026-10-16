@@ -241,7 +241,7 @@ class SearchProCard extends StatelessWidget {
                       TextSpan(
                         text: price == 0
                             ? 'Sur devis'
-                            : '${price.toStringAsFixed(0)} €',
+                            : '${price.toStringAsFixed(0)} TND',
                         style: AppTextStyles.h2.copyWith(
                           color: AppColors.primary,
                           fontWeight: FontWeight.w800,

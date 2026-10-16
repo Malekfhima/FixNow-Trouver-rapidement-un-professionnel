@@ -4,44 +4,119 @@ import 'package:go_router/go_router.dart';
 import 'package:fixnow/core/theme/app_theme.dart';
 import 'package:fixnow/core/widgets/app_alerts.dart';
 import 'package:fixnow/core/widgets/primary_button.dart';
+import 'package:fixnow/core/widgets/app_avatar.dart';
 import 'package:fixnow/core/widgets/skeleton.dart';
 import 'package:fixnow/features/booking/booking_controller.dart';
 import 'package:fixnow/features/professional_profile/pro_profile_controller.dart';
+import 'package:fixnow/features/client_dashboard/orders_history_controller.dart';
 import 'package:fixnow/models/service_request_model.dart';
 import 'package:fixnow/models/service_request_state_machine.dart';
 import 'package:intl/intl.dart';
 
 /// Orders / service requests screen.
-class OrdersScreen extends ConsumerWidget {
+class OrdersScreen extends ConsumerStatefulWidget {
   const OrdersScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<OrdersScreen> createState() => _OrdersScreenState();
+}
+
+class _OrdersScreenState extends ConsumerState<OrdersScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs = TabController(length: 3, vsync: this);
+  String _category = 'Tous';
+  bool _searching = false;
+  final _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final requestsAsync = ref.watch(clientRequestsProvider);
+    final active = ref.watch(activeOrdersProvider);
+    final past = ref.watch(pastOrdersProvider);
+    final disputes = ref.watch(disputedOrdersProvider);
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        title: const Text('Mes commandes'),
+        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Mes Interventions'),
+          Text('Suivi en temps réel & archives certifiées',
+              style: AppTextStyles.caption.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        ]),
         elevation: 0,
         backgroundColor: Colors.transparent,
         foregroundColor: Theme.of(context).colorScheme.onSurface,
+        actions: [
+          IconButton(
+            tooltip: 'Rechercher',
+            onPressed: () => setState(() => _searching = !_searching),
+            icon: const Icon(Icons.search),
+          ),
+          IconButton(
+            tooltip: 'Filtres',
+            onPressed: () => setState(
+                () => _category = _category == 'Tous' ? 'Plomberie' : 'Tous'),
+            icon: const Icon(Icons.tune),
+          ),
+        ],
+        bottom: TabBar(
+          controller: _tabs,
+          tabs: [
+            Tab(text: 'En cours (${active.length})'),
+            Tab(text: 'Passées (${past.length})'),
+            Tab(text: 'Litiges (${disputes.length})'),
+          ],
+        ),
       ),
       body: requestsAsync.when(
-        data: (requests) => requests.isEmpty
-            ? _buildEmptyState(context)
-            : RefreshIndicator(
-                onRefresh: () async => ref.invalidate(clientRequestsProvider),
-                child: ListView.separated(
-                  padding: const EdgeInsets.all(AppSpacing.xl),
-                  itemCount: requests.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.lg),
-                  itemBuilder: (context, index) {
-                    final request = requests[index];
-                    return _RequestCard(request: request);
-                  },
-                ),
-              ),
+        data: (requests) => Column(children: [
+          if (_searching)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
+              child: TextField(
+                  controller: _searchController,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                      hintText: 'Rechercher une intervention',
+                      prefixIcon: Icon(Icons.search))),
+            ),
+          SizedBox(
+            height: 48,
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              scrollDirection: Axis.horizontal,
+              children: ['Tous', 'Plomberie', 'Électricité', 'Serrurerie']
+                  .map((category) => Padding(
+                        padding: const EdgeInsets.only(right: AppSpacing.sm),
+                        child: FilterChip(
+                            label: Text(category),
+                            selected: _category == category,
+                            onSelected: (_) =>
+                                setState(() => _category = category)),
+                      ))
+                  .toList(),
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              controller: _tabs,
+              children: [
+                _requestList(context, _filtered(active)),
+                _requestList(context, _filtered(past)),
+                _requestList(context, disputes),
+              ],
+            ),
+          ),
+        ]),
         loading: () => const RequestCardSkeletonList(),
         error: (err, stack) => ErrorState(
           error: err,
@@ -51,15 +126,151 @@ class OrdersScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildEmptyState(BuildContext context) {
-    return EmptyState(
-      icon: Icons.receipt_long_outlined,
-      title: 'Aucune commande',
-      message: 'Vos demandes de service apparaîtront ici.',
-      actionLabel: 'Réserver un service',
-      onAction: () => context.push('/search'),
+  List<ServiceRequest> _filtered(List<ServiceRequest> requests) {
+    final query = _searchController.text.trim().toLowerCase();
+    return requests.where((request) {
+      final categoryQuery = switch (_category) {
+        'Plomberie' => 'plomb',
+        'Électricité' => 'electric',
+        'Serrurerie' => 'serr',
+        _ => '',
+      };
+      final matchesCategory = _category == 'Tous' ||
+          request.categoryId.toLowerCase().contains(categoryQuery);
+      final matchesSearch = query.isEmpty ||
+          request.description.toLowerCase().contains(query) ||
+          request.address.toLowerCase().contains(query);
+      return matchesCategory && matchesSearch;
+    }).toList();
+  }
+
+  Widget _requestList(BuildContext context, List<ServiceRequest> requests) {
+    if (requests.isEmpty) {
+      return EmptyState(
+        icon: Icons.receipt_long_outlined,
+        title: _tabs.index == 2 ? 'Aucun litige' : 'Aucune intervention',
+        message: _tabs.index == 2
+            ? 'Vous n’avez aucun litige déclaré.'
+            : 'Vos demandes de service apparaîtront ici.',
+        actionLabel: _tabs.index == 1 ? null : 'Trouver un professionnel',
+        onAction: _tabs.index == 1 ? null : () => context.push('/search'),
+      );
+    }
+    final live = requests
+        .where((request) => request.status == ServiceRequestStatus.inProgress)
+        .firstOrNull;
+    return RefreshIndicator(
+      onRefresh: () async => ref.invalidate(clientRequestsProvider),
+      child: ListView.separated(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        itemCount: requests.length + (live == null ? 1 : 2),
+        separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
+        itemBuilder: (context, index) {
+          if (live != null && index == 0) {
+            return _ActiveMissionCard(request: live);
+          }
+          if (index == (live == null ? 0 : 1)) {
+            return const _FixCareArchiveCard();
+          }
+          final requestIndex = index - (live == null ? 1 : 2);
+          return _RequestCard(request: requests[requestIndex]);
+        },
+      ),
     );
   }
+}
+
+class _ActiveMissionCard extends ConsumerWidget {
+  final ServiceRequest request;
+  const _ActiveMissionCard({required this.request});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pro = request.proId == null
+        ? null
+        : ref.watch(proByIdProvider(request.proId!)).value;
+    final code = request.id
+        .substring(0, request.id.length > 6 ? 6 : request.id.length)
+        .toUpperCase();
+    return Card(
+      color:
+          Theme.of(context).colorScheme.primaryContainer.withValues(alpha: .4),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.local_shipping_outlined, color: AppColors.accent),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+                child: Text(
+              request.status == ServiceRequestStatus.inProgress
+                  ? 'Intervention en cours'
+                  : request.statusLabel(),
+              style: AppTextStyles.bodyMedium
+                  .copyWith(fontWeight: FontWeight.w700),
+            )),
+            Text('#CMD-$code', style: AppTextStyles.caption),
+          ]),
+          const SizedBox(height: AppSpacing.md),
+          Row(children: [
+            AppAvatar(url: pro?.avatarUrl, radius: 23),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                  Text(pro?.name ?? 'Professionnel',
+                      style: AppTextStyles.bodyMedium
+                          .copyWith(fontWeight: FontWeight.w700)),
+                  Text(
+                      '${pro?.ratingAvg.toStringAsFixed(1) ?? '—'} ★  •  ${request.categoryId}',
+                      style: AppTextStyles.caption),
+                ])),
+          ]),
+          const SizedBox(height: AppSpacing.md),
+          Text(request.description,
+              maxLines: 2, overflow: TextOverflow.ellipsis),
+          const SizedBox(height: AppSpacing.md),
+          const LinearProgressIndicator(value: .6, color: AppColors.primary),
+          const SizedBox(height: AppSpacing.xs),
+          const Text(
+              'Accepté  •  En transit  •  Diagnostic  •  Réparation  •  Clôture',
+              style: AppTextStyles.caption),
+          const SizedBox(height: AppSpacing.md),
+          Row(children: [
+            Expanded(
+                child: OutlinedButton.icon(
+              onPressed: request.proId == null
+                  ? null
+                  : () => context.push('/chat/new?proId=${request.proId}'),
+              icon: const Icon(Icons.message_outlined),
+              label: const Text('Message'),
+            )),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+                child: FilledButton.icon(
+              onPressed: () => context.push('/orders/${request.id}'),
+              icon: const Icon(Icons.near_me_outlined),
+              label: const Text('Suivre'),
+            )),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+class _FixCareArchiveCard extends StatelessWidget {
+  const _FixCareArchiveCard();
+  @override
+  Widget build(BuildContext context) => const Card(
+        child: ListTile(
+          leading: Icon(Icons.shield_outlined, color: AppColors.primary),
+          title: Text('FixNow • documents et garanties'),
+          subtitle:
+              Text('Retrouvez ici les devis et factures de vos interventions.'),
+        ),
+      );
 }
 
 class _RequestCard extends ConsumerStatefulWidget {
@@ -174,11 +385,12 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
             Row(
               children: [
                 Icon(Icons.engineering_outlined,
-                    size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    size: 14,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant),
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
-                    'Prestataire : ${ref.watch(proByIdProvider(request.proId!)).valueOrNull?.name ?? '…'}',
+                    'Prestataire : ${ref.watch(proByIdProvider(request.proId!)).value?.name ?? '…'}',
                     style: AppTextStyles.caption,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -189,7 +401,8 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
           Row(
             children: [
               Icon(Icons.location_on_outlined,
-                  size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  size: 14,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant),
               const SizedBox(width: 4),
               Expanded(
                 child: Text(
@@ -209,14 +422,17 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
               width: double.infinity,
               padding: const EdgeInsets.all(AppSpacing.md),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.4),
+                color: Theme.of(context)
+                    .colorScheme
+                    .primaryContainer
+                    .withValues(alpha: 0.4),
                 borderRadius: AppRadius.mdAll,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Devis : ${request.quotePrice!.toStringAsFixed(0)} €',
+                    'Devis : ${request.quotePrice!.toStringAsFixed(0)} TND',
                     style: AppTextStyles.bodyMedium.copyWith(
                       color: AppColors.primary,
                       fontWeight: FontWeight.w700,
@@ -226,8 +442,9 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
                     const SizedBox(height: AppSpacing.xs),
                     Text(
                       request.quoteNote!,
-                      style: AppTextStyles.bodySmall
-                          .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                      style: AppTextStyles.bodySmall.copyWith(
+                          color:
+                              Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                   ],
                 ],
@@ -235,8 +452,7 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
             ),
           ],
 
-          if (request.price != null || request.budget != null)
-            ...[
+          if (request.price != null || request.budget != null) ...[
             const SizedBox(height: AppSpacing.md),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -246,7 +462,7 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
                   style: AppTextStyles.bodySmall,
                 ),
                 Text(
-                  '${(_priceValue ?? 0).toInt()} €',
+                  '${(_priceValue ?? 0).toInt()} TND',
                   style: AppTextStyles.bodyMedium.copyWith(
                     color: AppColors.primary,
                     fontWeight: FontWeight.w700,
@@ -257,8 +473,7 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
           ],
 
           // Actions — driven by the state machine (status + role)
-          if (canAcceptQuote || canCancel || request.canBeReviewed)
-            ...[
+          if (canAcceptQuote || canCancel || request.canBeReviewed) ...[
             const SizedBox(height: AppSpacing.md),
             Row(
               children: [
@@ -306,6 +521,15 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
               ],
             ),
           ],
+          const SizedBox(height: AppSpacing.sm),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () => context.push('/orders/${request.id}'),
+              icon: const Icon(Icons.open_in_new, size: 16),
+              label: const Text('Détails & suivi'),
+            ),
+          ),
         ],
       ),
     );
@@ -335,25 +559,39 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
 
   Color _getStatusColor(ServiceRequestStatus status) {
     switch (status) {
-      case ServiceRequestStatus.pending: return AppColors.warning;
-      case ServiceRequestStatus.accepted: return AppColors.primary;
-      case ServiceRequestStatus.declined: return AppColors.error;
-      case ServiceRequestStatus.quoted: return AppColors.accent;
-      case ServiceRequestStatus.inProgress: return AppColors.info;
-      case ServiceRequestStatus.completed: return AppColors.success;
-      case ServiceRequestStatus.cancelled: return Theme.of(context).colorScheme.onSurfaceVariant;
+      case ServiceRequestStatus.pending:
+        return AppColors.warning;
+      case ServiceRequestStatus.accepted:
+        return AppColors.primary;
+      case ServiceRequestStatus.declined:
+        return AppColors.error;
+      case ServiceRequestStatus.quoted:
+        return AppColors.accent;
+      case ServiceRequestStatus.inProgress:
+        return AppColors.info;
+      case ServiceRequestStatus.completed:
+        return AppColors.success;
+      case ServiceRequestStatus.cancelled:
+        return Theme.of(context).colorScheme.onSurfaceVariant;
     }
   }
 
   String _getStatusLabel(ServiceRequestStatus status) {
     switch (status) {
-      case ServiceRequestStatus.pending: return 'En attente';
-      case ServiceRequestStatus.accepted: return 'Acceptée';
-      case ServiceRequestStatus.declined: return 'Refusée';
-      case ServiceRequestStatus.quoted: return 'Devis reçu';
-      case ServiceRequestStatus.inProgress: return 'En cours';
-      case ServiceRequestStatus.completed: return 'Terminée';
-      case ServiceRequestStatus.cancelled: return 'Annulée';
+      case ServiceRequestStatus.pending:
+        return 'En attente';
+      case ServiceRequestStatus.accepted:
+        return 'Acceptée';
+      case ServiceRequestStatus.declined:
+        return 'Refusée';
+      case ServiceRequestStatus.quoted:
+        return 'Devis reçu';
+      case ServiceRequestStatus.inProgress:
+        return 'En cours';
+      case ServiceRequestStatus.completed:
+        return 'Terminée';
+      case ServiceRequestStatus.cancelled:
+        return 'Annulée';
     }
   }
 }

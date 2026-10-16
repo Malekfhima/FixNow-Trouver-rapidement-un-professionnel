@@ -1,4 +1,4 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter/foundation.dart';
 import 'package:fixnow/core/services/error_mapper.dart';
 import 'package:fixnow/services/firebase_auth_service.dart';
@@ -26,7 +26,8 @@ class AuthController extends StateNotifier<AuthState> {
   final FirebaseAuthService _authService;
   final FirestoreService _firestoreService;
 
-  AuthController(this._authService, this._firestoreService) : super(const AuthState());
+  AuthController(this._authService, this._firestoreService)
+      : super(const AuthState());
 
   Future<bool> login(String email, String password) async {
     state = state.copyWith(isLoading: true);
@@ -45,11 +46,15 @@ class AuthController extends StateNotifier<AuthState> {
     required String password,
     required String name,
     bool asPro = false,
+    String? phone,
+    String? postalCode,
+    String? city,
   }) async {
     state = state.copyWith(isLoading: true);
     try {
-      final credential = await _authService.signUpWithEmail(email: email, password: password);
-      
+      final credential =
+          await _authService.signUpWithEmail(email: email, password: password);
+
       if (credential.user != null) {
         // Everyone is a client; the pro flag adds professional capabilities.
         final newUser = AppUser(
@@ -58,9 +63,16 @@ class AuthController extends StateNotifier<AuthState> {
           isPro: asPro,
           name: name,
           email: email,
+          phone: phone,
           createdAt: DateTime.now(),
         );
         await _firestoreService.createUser(newUser);
+        if ((postalCode?.isNotEmpty ?? false) || (city?.isNotEmpty ?? false)) {
+          await _firestoreService.updateUser(credential.user!.uid, {
+            if (postalCode?.isNotEmpty == true) 'postalCode': postalCode,
+            if (city?.isNotEmpty == true) 'city': city,
+          });
+        }
 
         // Pros get a (pending) professional profile.
         if (asPro) {
@@ -76,7 +88,7 @@ class AuthController extends StateNotifier<AuthState> {
             ),
           );
         }
-        
+
         // Update Firebase display name
         await _authService.updateDisplayName(name);
 
@@ -89,7 +101,7 @@ class AuthController extends StateNotifier<AuthState> {
           debugPrint('sendEmailVerification failed: $verifyError');
         }
       }
-      
+
       state = state.copyWith(isLoading: false);
       return true;
     } catch (e) {
@@ -152,7 +164,7 @@ class AuthController extends StateNotifier<AuthState> {
     state = state.copyWith(isLoading: true);
     try {
       final credential = await _authService.signInWithGoogle();
-      
+
       if (credential.user != null) {
         // Check if user already exists in Firestore
         // Email de vérification si Google n'a pas encore validé l'adresse.
@@ -163,7 +175,8 @@ class AuthController extends StateNotifier<AuthState> {
         } catch (verifyError) {
           debugPrint('sendEmailVerification failed: $verifyError');
         }
-        final existingUser = await _firestoreService.getUser(credential.user!.uid);
+        final existingUser =
+            await _firestoreService.getUser(credential.user!.uid);
         if (existingUser == null) {
           // Create new user profile
           final newUser = AppUser(
@@ -177,7 +190,7 @@ class AuthController extends StateNotifier<AuthState> {
           await _firestoreService.createUser(newUser);
         }
       }
-      
+
       state = state.copyWith(isLoading: false);
       return true;
     } catch (e) {
@@ -228,7 +241,8 @@ class AuthController extends StateNotifier<AuthState> {
 }
 
 /// Provider for AuthController.
-final authControllerProvider = StateNotifierProvider<AuthController, AuthState>((ref) {
+final authControllerProvider =
+    StateNotifierProvider<AuthController, AuthState>((ref) {
   final authService = ref.watch(firebaseAuthServiceProvider);
   final firestoreService = ref.watch(firestoreServiceProvider);
   return AuthController(authService, firestoreService);

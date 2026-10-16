@@ -123,8 +123,8 @@ class _PendingCardState extends ConsumerState<_PendingCard> {
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
                 decoration: const InputDecoration(
-                  labelText: 'Prix (€)',
-                  prefixIcon: Icon(Icons.euro),
+                  labelText: 'Prix (TND)',
+                  prefixIcon: Icon(Icons.payments_outlined),
                 ),
                 validator: (v) {
                   final value = double.tryParse(v?.replaceAll(',', '.') ?? '');
@@ -277,7 +277,7 @@ class _ActiveTab extends ConsumerWidget {
               if (request.quotePrice != null) ...[
                 const SizedBox(height: AppSpacing.sm),
                 Text(
-                  'Devis : ${request.quotePrice!.toStringAsFixed(0)} €'
+                  'Devis : ${request.quotePrice!.toStringAsFixed(0)} TND'
                   '${request.quoteNote?.isNotEmpty == true ? ' — ${request.quoteNote}' : ''}',
                   style: AppTextStyles.bodySmall.copyWith(
                     color: AppColors.primary,

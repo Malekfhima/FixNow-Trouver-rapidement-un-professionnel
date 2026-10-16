@@ -104,7 +104,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
 
     final proState = ref.watch(proProfileControllerProvider(proId));
     final pro = proState.pro ??
-        ref.watch(proByIdProvider(proId)).valueOrNull;
+        ref.watch(proByIdProvider(proId)).value;
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,

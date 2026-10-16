@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show kDebugMode, kReleaseMode;
+import 'package:flutter/foundation.dart'
+    show LicenseEntryWithLineBreaks, LicenseRegistry, kDebugMode, kReleaseMode;
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
@@ -11,7 +13,9 @@ import 'package:fixnow/routing/app_router.dart';
 import 'package:fixnow/core/widgets/app_bindings.dart';
 import 'package:fixnow/services/notification_service.dart';
 import 'package:fixnow/core/widgets/app_alerts.dart';
+import 'package:fixnow/core/widgets/payment_policy_strip.dart';
 import 'package:fixnow/core/theme/theme_mode_controller.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 /// Background message handler — must be a top-level function.
 @pragma('vm:entry-point')
@@ -21,10 +25,18 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  GoogleFonts.config.allowRuntimeFetching = false;
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(
+      ['Plus Jakarta Sans'],
+      await rootBundle.loadString('assets/google_fonts/OFL.txt'),
+    );
+  });
 
   // Initialize Firebase (skip if not configured)
   try {
-    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform);
     FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
     firebaseInitialized = true;
   } catch (e) {
@@ -40,12 +52,12 @@ void main() async {
   if (firebaseInitialized) {
     try {
       await FirebaseAppCheck.instance.activate(
-        androidProvider: kReleaseMode
-            ? AndroidProvider.playIntegrity
-            : AndroidProvider.debug,
-        appleProvider: kReleaseMode
-            ? AppleProvider.deviceCheck
-            : AppleProvider.debug,
+        providerAndroid: kReleaseMode
+            ? const AndroidPlayIntegrityProvider()
+            : const AndroidDebugProvider(),
+        providerApple: kReleaseMode
+            ? const AppleDeviceCheckProvider()
+            : const AppleDebugProvider(),
       );
       if (kDebugMode) {
         // Best-effort : journalise le jeton de debug à enregistrer dans
@@ -79,8 +91,7 @@ class FixNowApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(appRouterProvider);
-    final themeMode =
-        ref.watch(themeModeControllerProvider).materialThemeMode;
+    final themeMode = ref.watch(themeModeControllerProvider).materialThemeMode;
 
     return AppBindings(
       child: MaterialApp.router(
@@ -94,17 +105,25 @@ class FixNowApp extends ConsumerWidget {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final content = child ?? const SizedBox.shrink();
-              // Responsive : contrainte max-width sur web / desktop, aucun
-              // changement sous 640 px (mobile 320 px → tablette).
-              if (constraints.maxWidth <= 640) return content;
-              return ColoredBox(
-                color: Theme.of(context).colorScheme.surface,
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 600),
-                    child: content,
-                  ),
-                ),
+              final responsiveContent = constraints.maxWidth <= 640
+                  ? content
+                  : ColoredBox(
+                      color: Theme.of(context).colorScheme.surface,
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 600),
+                          child: content,
+                        ),
+                      ),
+                    );
+              final policyStripHeight =
+                  32 + MediaQuery.paddingOf(context).top;
+              return Column(
+                children: [
+                  if (constraints.maxHeight >= policyStripHeight)
+                    const PaymentPolicyStrip(),
+                  Expanded(child: responsiveContent),
+                ],
               );
             },
           ),

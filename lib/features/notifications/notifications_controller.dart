@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:fixnow/models/notification_model.dart';
 import 'package:fixnow/services/firestore_service.dart';
 import 'package:fixnow/services/firebase_auth_service.dart';
@@ -14,7 +15,7 @@ final notificationsProvider =
 
 /// Unread count for badges (nav bar, home bell).
 final unreadNotificationsCountProvider = Provider<int>((ref) {
-  final list = ref.watch(notificationsProvider).valueOrNull ?? const [];
+  final list = ref.watch(notificationsProvider).value ?? const [];
   return list.where((n) => !n.read).length;
 });
 

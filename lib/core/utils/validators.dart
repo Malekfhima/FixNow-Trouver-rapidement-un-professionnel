@@ -1,3 +1,5 @@
+import 'package:fixnow/core/utils/tunisia_phone_number.dart';
+
 /// Reusable form validators.
 class Validators {
   Validators._();
@@ -21,14 +23,7 @@ class Validators {
   }
 
   static String? phone(String? value) {
-    if (value == null || value.trim().isEmpty) {
-      return 'Le numéro de téléphone est requis';
-    }
-    final regex = RegExp(r'^\+?[0-9]{10,15}$');
-    if (!regex.hasMatch(value.replaceAll(RegExp(r'[\s\-]'), ''))) {
-      return 'Numéro de téléphone invalide';
-    }
-    return null;
+    return TunisiaPhoneNumber.validate(value);
   }
 
   static String? password(String? value) {

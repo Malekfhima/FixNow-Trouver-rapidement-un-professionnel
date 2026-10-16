@@ -143,7 +143,7 @@ class _ReviewCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final name = ref.watch(reviewerNameProvider(review.clientId)).valueOrNull;
+    final name = ref.watch(reviewerNameProvider(review.clientId)).value;
 
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),

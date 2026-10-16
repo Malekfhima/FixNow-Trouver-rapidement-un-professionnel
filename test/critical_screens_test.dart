@@ -115,7 +115,8 @@ Future<void> _setSmallPhone(WidgetTester tester) async {
   addTearDown(tester.view.reset);
 }
 
-Widget _wrap(Widget home, FirestoreService fake, {User? user, double scale = 1}) {
+Widget _wrap(Widget home, FirestoreService fake,
+    {User? user, double scale = 1}) {
   return ProviderScope(
     overrides: [
       firestoreServiceProvider.overrideWithValue(fake),
@@ -192,6 +193,7 @@ void main() {
       expect(find.text('Réessayer'), findsOneWidget);
       expect(find.textContaining('erreur'), findsWidgets);
 
+      await tester.ensureVisible(find.text('Réessayer'));
       await tester.tap(find.text('Réessayer'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
@@ -246,18 +248,22 @@ void main() {
       await _setSmallPhone(tester);
       final fake = _FakeFirestoreService();
 
-      await tester.pumpWidget(
-          _wrap(const BookingScreen(), fake, scale: 1.5));
+      await tester.pumpWidget(_wrap(const BookingScreen(), fake, scale: 1.5));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(find.text('Réserver un service'), findsOneWidget);
-      expect(find.text('Budget estimé (optionnel)'), findsOneWidget,
+      await tester.scrollUntilVisible(
+        find.text('Budget estimé (TND, optionnel)'),
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Budget estimé (TND, optionnel)'), findsOneWidget,
           reason: 'le budget client n\'écrit JAMAIS price (règles)');
 
       // Soumission à vide : messages de validation en français.
-      await tester.ensureVisible(find.text('Envoyer la demande'));
-      await tester.tap(find.text('Envoyer la demande'));
+      await tester.ensureVisible(find.text('Confirmer la demande'));
+      await tester.tap(find.text('Confirmer la demande'));
       await tester.pump();
 
       expect(find.textContaining('au moins 10 caractères'), findsOneWidget,
@@ -290,7 +296,8 @@ void main() {
       await tester.pump(); // session résolue (authStateChanges)
       await tester.pump(const Duration(milliseconds: 50)); // liste des chats
       await tester.pump(const Duration(milliseconds: 50)); // rebuild du nom
-      await tester.pump(const Duration(milliseconds: 50)); // (profil public async)
+      await tester
+          .pump(const Duration(milliseconds: 50)); // (profil public async)
 
       expect(find.text('Alice Martin'), findsOneWidget,
           reason: 'nom via publicProfiles (plus users privé)');

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:fixnow/core/services/error_mapper.dart';
 import 'package:fixnow/services/firestore_service.dart';
 import 'package:fixnow/models/professional_model.dart';
@@ -38,7 +39,8 @@ class ProProfileController extends StateNotifier<ProProfileState> {
   final FirestoreService _firestoreService;
   final String proId;
 
-  ProProfileController(this._firestoreService, this.proId) : super(const ProProfileState()) {
+  ProProfileController(this._firestoreService, this.proId)
+      : super(const ProProfileState()) {
     fetchData();
   }
 
@@ -47,7 +49,7 @@ class ProProfileController extends StateNotifier<ProProfileState> {
     try {
       final pro = await _firestoreService.getProfessional(proId);
       final reviews = await _firestoreService.getProReviews(proId);
-      
+
       state = state.copyWith(
         pro: pro,
         reviews: reviews,
@@ -63,7 +65,9 @@ class ProProfileController extends StateNotifier<ProProfileState> {
 }
 
 /// Provider for the Professional Profile controller (family provider to handle proId).
-final proProfileControllerProvider = StateNotifierProvider.family<ProProfileController, ProProfileState, String>((ref, proId) {
+final proProfileControllerProvider =
+    StateNotifierProvider.family<ProProfileController, ProProfileState, String>(
+        (ref, proId) {
   final firestoreService = ref.watch(firestoreServiceProvider);
   return ProProfileController(firestoreService, proId);
 });
@@ -73,4 +77,11 @@ final proProfileControllerProvider = StateNotifierProvider.family<ProProfileCont
 final proByIdProvider =
     FutureProvider.family<Professional?, String>((ref, proId) {
   return ref.watch(firestoreServiceProvider).getProfessional(proId);
+});
+
+/// Flux du profil professionnel, utilisé pour répercuter immédiatement sa
+/// position GPS actualisée par le backend pendant une intervention.
+final proLiveTrackingProvider =
+    StreamProvider.family<Professional?, String>((ref, proId) {
+  return ref.watch(firestoreServiceProvider).professionalStream(proId);
 });

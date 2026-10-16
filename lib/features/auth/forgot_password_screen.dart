@@ -1,28 +1,14 @@
-import 'package:firebase_auth/firebase_auth.dart'
-    show FirebaseAuthException, PhoneAuthCredential;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:fixnow/core/config/app_runtime.dart' show phoneAuthEnabled;
 import 'package:fixnow/core/theme/app_theme.dart';
-import 'package:fixnow/core/widgets/app_alerts.dart';
+import 'package:fixnow/core/utils/tunisia_phone_number.dart';
 import 'package:fixnow/core/utils/validators.dart';
-import 'package:fixnow/core/widgets/primary_button.dart';
-import 'package:fixnow/features/auth/auth_controller.dart';
-import 'package:fixnow/services/firebase_auth_service.dart';
+import 'package:fixnow/features/auth/forgot_password_controller.dart';
 
-/// Mode de réinitialisation : par email (lien Firebase) ou par SMS (OTP).
-enum _ResetMode { email, phone }
+enum _RecoveryMethod { email, sms }
 
-/// Étapes du parcours « par téléphone ».
-enum _PhoneStep { number, code, password }
-
-/// Forgot password screen — reset par EMAIL (lien Firebase) ou par
-/// TÉLÉPHONE (code SMS puis nouveau mot de passe).
-///
-/// Le parcours SMS ne fonctionne que pour un numéro LIÉ au compte
-/// (ajouté à l'inscription) : sinon Firebase créerait un compte vide —
-/// le cas est détecté et expliqué à l'utilisateur.
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key});
 
@@ -32,612 +18,332 @@ class ForgotPasswordScreen extends ConsumerStatefulWidget {
 }
 
 class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
-  // ── Email ────────────────────────────────────────────────────────
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
-  bool _emailSent = false;
-
-  // ── Téléphone ────────────────────────────────────────────────────
-  final _phoneFormKey = GlobalKey<FormState>();
-  final _codeFormKey = GlobalKey<FormState>();
-  final _passwordFormKey = GlobalKey<FormState>();
   final _phoneController = TextEditingController();
-  final _smsController = TextEditingController();
-  final _passwordController = TextEditingController();
-  final _confirmController = TextEditingController();
-
-  _ResetMode _mode = _ResetMode.email;
-  _PhoneStep _phoneStep = _PhoneStep.number;
-  bool _verifyInProgress = false;
-  String? _verificationId;
-  int? _resendToken;
+  _RecoveryMethod _method = _RecoveryMethod.email;
 
   @override
   void dispose() {
     _emailController.dispose();
     _phoneController.dispose();
-    _smsController.dispose();
-    _passwordController.dispose();
-    _confirmController.dispose();
     super.dispose();
   }
 
-  // ── Email : envoi du lien ────────────────────────────────────────
-
-  Future<void> _sendResetEmail() async {
+  Future<void> _sendEmail() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-
-    final ok = await ref
-        .read(authControllerProvider.notifier)
-        .sendPasswordReset(_emailController.text.trim());
-
-    if (!mounted) return;
-
-    if (ok) {
-      setState(() => _emailSent = true);
-    } else {
-      final error = ref.read(authControllerProvider).error;
-      AppAlerts.error(context, error ?? "Échec de l'envoi de l'email");
-    }
-  }
-
-  // ── Téléphone : envoi / renvoi du code SMS ───────────────────────
-
-  Future<void> _requestCode() async {
-    if (!(_phoneFormKey.currentState?.validate() ?? false)) return;
-
-    setState(() => _verifyInProgress = true);
-
-    try {
-      await ref.read(firebaseAuthServiceProvider).verifyPhoneNumber(
-            phoneNumber: _phoneController.text.trim(),
-            onCompleted: (credential) {
-              // Code récupéré automatiquement (auto-retrieval).
-              _handleVerifiedCredential(credential);
-            },
-            onFailed: (error) {
-              if (!mounted) return;
-              setState(() => _verifyInProgress = false);
-              AppAlerts.fromError(context, error);
-            },
-            onCodeSent: (verificationId, resendToken) {
-              if (!mounted) return;
-              setState(() {
-                _verifyInProgress = false;
-                _verificationId = verificationId;
-                _resendToken = resendToken;
-                _phoneStep = _PhoneStep.code;
-              });
-            },
-            onAutoRetrieval: (verificationId) {
-              _verificationId = verificationId;
-            },
-            resendToken: _resendToken,
-          );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _verifyInProgress = false);
-      AppAlerts.fromError(context, e);
-    }
-  }
-
-  // ── Téléphone : vérification du code puis contrôles ──────────────
-
-  Future<void> _submitCode() async {
-    final verificationId = _verificationId;
-    if (verificationId == null) {
-      AppAlerts.warning(context, 'Aucun code de vérification disponible');
-      return;
-    }
-    if (!(_codeFormKey.currentState?.validate() ?? false)) return;
-
-    final authService = ref.read(firebaseAuthServiceProvider);
-    setState(() => _verifyInProgress = true);
-    try {
-      final credential = authService.phoneCredential(
-        verificationId: verificationId,
-        smsCode: _smsController.text.trim(),
+    final sent = await ref
+        .read(forgotPasswordControllerProvider.notifier)
+        .sendResetEmail(_emailController.text);
+    if (sent && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Lien envoyé. Vérifiez votre boîte mail et vos spams.'),
+          backgroundColor: AppColors.success,
+        ),
       );
-      await _handleVerifiedCredential(credential);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _verifyInProgress = false);
-      AppAlerts.fromError(context, e);
     }
   }
 
-  Future<void> _handleVerifiedCredential(PhoneAuthCredential credential) async {
-    final authService = ref.read(firebaseAuthServiceProvider);
-    setState(() => _verifyInProgress = true);
-    try {
-      final userCredential = await authService.signInWithPhone(credential);
-      final user = userCredential.user;
-      if (user == null) {
-        throw FirebaseAuthException(code: 'no-current-user');
-      }
-
-      // 1) Le numéro doit appartenir à un compte EXISTANT : sinon la
-      //    vérification vient de créer un compte vide.
-      final created = user.metadata.creationTime;
-      final freshAccount = created == null ||
-          DateTime.now().difference(created) < const Duration(minutes: 2);
-
-      // 2) Le compte doit avoir un mot de passe (comptes créés par email) :
-      //    un compte « téléphone » se connecte par SMS, pas par mot de passe.
-      final hasPassword =
-          user.providerData.any((info) => info.providerId == 'password');
-
-      if (freshAccount || !hasPassword) {
-        await authService.signOut();
-        if (!mounted) return;
-        setState(() {
-          _verifyInProgress = false;
-          _phoneStep = _PhoneStep.number;
-          _smsController.clear();
-          _verificationId = null;
-          _resendToken = null;
-        });
-        AppAlerts.warning(
-          context,
-          freshAccount
-              ? "Aucun compte existant n'est associé à ce numéro. "
-                  'Inscrivez-vous avec votre email (le numéro se lie à '
-                  "l'inscription) ou réinitialisez par email."
-              : 'Ce compte se connecte par téléphone : aucun mot de passe '
-                  'à réinitialiser. Utilisez « Continuer avec téléphone ».',
-        );
-        return;
-      }
-
-      setState(() {
-        _verifyInProgress = false;
-        _phoneStep = _PhoneStep.password;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _verifyInProgress = false);
-      AppAlerts.fromError(context, e);
-    }
+  String? _validatePhone(String? value) {
+    return TunisiaPhoneNumber.validate(value);
   }
 
-  // ── Téléphone : enregistrement du nouveau mot de passe ───────────
+  String _normalizedPhone() =>
+      TunisiaPhoneNumber.normalize(_phoneController.text)!;
 
-  Future<void> _savePassword() async {
-    if (!(_passwordFormKey.currentState?.validate() ?? false)) return;
-
-    final ok = await ref
-        .read(authControllerProvider.notifier)
-        .updatePassword(_passwordController.text);
-
-    if (!mounted) return;
-
-    if (!ok) {
-      final error = ref.read(authControllerProvider).error;
-      AppAlerts.error(context, error ?? 'Échec de la mise à jour');
+  Future<void> _continueBySms() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!phoneAuthEnabled) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content:
+              Text('La récupération par SMS est momentanément indisponible.'),
+        ),
+      );
       return;
     }
-
-    // La session provient du code SMS : on la ferme pour revenir à un
-    // écran de connexion neutre.
-    await ref.read(firebaseAuthServiceProvider).signOut();
-    if (!mounted) return;
-
-    AppAlerts.success(
-      context,
-      'Mot de passe mis à jour ! Connectez-vous avec votre nouveau '
-      'mot de passe.',
+    await context.push(
+      '/otp-verification?purpose=recovery&phone='
+      '${Uri.encodeComponent(_normalizedPhone())}',
     );
-    context.go('/login');
   }
-
-  // ── UI ───────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final success =
-        Theme.of(context).extension<SemanticColors>()?.success ??
-            AppColors.success;
+    final state = ref.watch(forgotPasswordControllerProvider);
+    final colors = Theme.of(context).colorScheme;
+    final isEmail = _method == _RecoveryMethod.email;
 
     return Scaffold(
-      backgroundColor: cs.surface,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
-          onPressed: () => context.pop(),
+          tooltip: 'Retour',
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.of(context).maybePop(),
         ),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.xl,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        centerTitle: true,
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(height: AppSpacing.md),
-
-            // ── Icon ──────────────────────────────────────────
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: cs.tertiaryContainer,
-                borderRadius: AppRadius.lgAll,
-              ),
-              child: Icon(
-                Icons.lock_reset_rounded,
-                color: cs.tertiary,
-                size: 28,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xxxxl),
-
-            // ── Heading ───────────────────────────────────────
-            Text(
-              'Mot de passe\noublié ?',
-              style: AppTextStyles.displayMedium.copyWith(
-                color: cs.onSurface,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              _mode == _ResetMode.email
-                  ? "Saisissez votre adresse email, nous vous enverrons un "
-                      'lien pour créer un nouveau mot de passe.'
-                  : 'Vérifiez votre numéro par SMS, puis choisissez un '
-                      'nouveau mot de passe.',
-              key: const ValueKey('reset-description'),
-              style: AppTextStyles.bodyLarge.copyWith(
-                color: cs.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xxl),
-
-            // ── Bascule Email / Téléphone ─────────────────────
-            if (phoneAuthEnabled) ...[
-              SegmentedButton<_ResetMode>(
-                segments: const [
-                  ButtonSegment(
-                    value: _ResetMode.email,
-                    label: Text('Email'),
-                    icon: Icon(Icons.mail_outline, size: 18),
-                  ),
-                  ButtonSegment(
-                    value: _ResetMode.phone,
-                    label: Text('Téléphone'),
-                    icon: Icon(Icons.phone_outlined, size: 18),
-                  ),
-                ],
-                selected: {_mode},
-                showSelectedIcon: false,
-                onSelectionChanged: (selection) => setState(() {
-                  _mode = selection.first;
-                }),
-              ),
-            ],
-            const SizedBox(height: AppSpacing.xxxxl),
-
-            if (_mode == _ResetMode.email)
-              _buildEmailSection(success)
-            else
-              _buildPhoneSection(),
-
-            const SizedBox(height: AppSpacing.xl),
-
-            // ── Back to login ─────────────────────────────────
-            Center(
-              child: TextButton(
-                onPressed: () => context.go('/login'),
-                child: Text(
-                  'Retour à la connexion',
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    color: cs.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
+            Icon(Icons.handyman_rounded, color: AppColors.primary),
+            SizedBox(width: AppSpacing.xs),
+            Text('FixNow'),
           ],
         ),
-      ),
-    );
-  }
-
-  // ── Parcours EMAIL ───────────────────────────────────────────────
-
-  Widget _buildEmailSection(Color success) {
-    final authState = ref.watch(authControllerProvider);
-    final cs = Theme.of(context).colorScheme;
-
-    return Form(
-      key: _formKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (!_emailSent) ...[
-            // ── Email field ─────────────────────────────────
-            TextFormField(
-              controller: _emailController,
-              validator: Validators.email,
-              keyboardType: TextInputType.emailAddress,
-              textInputAction: TextInputAction.done,
-              onFieldSubmitted: (_) => _sendResetEmail(),
-              autofillHints: const [AutofillHints.email],
-              decoration: const InputDecoration(
-                hintText: 'Adresse email',
-                prefixIcon: Icon(Icons.email_outlined),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xxl),
-
-            // ── Submit ──────────────────────────────────────
-            PrimaryButton(
-              label: 'Envoyer le lien',
-              isLoading: authState.isLoading,
-              onPressed: authState.isLoading ? null : _sendResetEmail,
-            ),
-          ] else ...[
-            // ── Success state ───────────────────────────────
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(AppSpacing.xl),
-              decoration: BoxDecoration(
-                color: success.withValues(alpha: 0.1),
-                borderRadius: AppRadius.lgAll,
-                border: Border.all(
-                  color: success.withValues(alpha: 0.3),
-                ),
-              ),
-              child: Column(
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: success,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.mark_email_read_outlined,
-                      color: cs.surface,
-                      size: 24,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  Text(
-                    'Email envoyé !',
-                    style: AppTextStyles.h4.copyWith(
-                      color: success,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'Vérifiez votre boîte de réception (et vos spams) '
-                    'pour créer un nouveau mot de passe.',
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.bodySmall.copyWith(
-                      color: cs.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xl),
-
-            // ── Resend button ──────────────────────────────
-            PrimaryButton(
-              label: "Renvoyer l'email",
-              isLoading: authState.isLoading,
-              onPressed: authState.isLoading ? null : _sendResetEmail,
-            ),
-          ],
+        actions: [
+          IconButton(
+            tooltip: 'Connexion',
+            onPressed: () => context.go('/login'),
+            icon: const Icon(Icons.account_circle_outlined),
+          ),
         ],
       ),
-    );
-  }
-
-  // ── Parcours TÉLÉPHONE ───────────────────────────────────────────
-
-  Widget _buildPhoneSection() {
-    final authState = ref.watch(authControllerProvider);
-    final cs = Theme.of(context).colorScheme;
-
-    switch (_phoneStep) {
-      case _PhoneStep.number:
-        return Form(
-          key: _phoneFormKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextFormField(
-                controller: _phoneController,
-                validator: (value) {
-                  final digits =
-                      value?.replaceAll(RegExp(r'[^0-9]'), '') ?? '';
-                  if (digits.length < 8) {
-                    return 'Numéro invalide (ex. +33 6 12 34 56 78)';
-                  }
-                  return null;
-                },
-                keyboardType: TextInputType.phone,
-                textInputAction: TextInputAction.done,
-                onFieldSubmitted: (_) => _requestCode(),
-                autofillHints: const [AutofillHints.telephoneNumber],
-                decoration: const InputDecoration(
-                  hintText: '+33 6 12 34 56 78',
-                  prefixIcon: Icon(Icons.phone_outlined),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                'Le numéro doit avoir été lié à votre compte à '
-                "l'inscription (sinon, réinitialisez par email).",
-                style: AppTextStyles.bodySmall.copyWith(
-                  color: cs.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xxl),
-              PrimaryButton(
-                label: 'Recevoir le code SMS',
-                isLoading: _verifyInProgress || authState.isLoading,
-                onPressed: _verifyInProgress ? null : _requestCode,
-              ),
-            ],
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            AppSpacing.sm,
+            AppSpacing.xl,
+            AppSpacing.xxl,
           ),
-        );
-
-      case _PhoneStep.code:
-        return Form(
-          key: _codeFormKey,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                decoration: BoxDecoration(
-                  color: cs.primaryContainer,
-                  borderRadius: AppRadius.lgAll,
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.sms_outlined, color: cs.primary, size: 20),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Text(
-                        'Code envoyé au ${_phoneController.text}',
-                        key: const ValueKey('sms-banner'),
-                        style: AppTextStyles.bodySmall.copyWith(
-                          color: cs.primary,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              TextFormField(
-                controller: _smsController,
-                keyboardType: TextInputType.number,
-                textInputAction: TextInputAction.done,
-                onFieldSubmitted: (_) => _submitCode(),
-                maxLength: 6,
-                textAlign: TextAlign.center,
-                validator: (value) {
-                  final code = value?.trim() ?? '';
-                  if (code.length != 6) {
-                    return 'Le code comporte 6 chiffres';
-                  }
-                  return null;
-                },
-                style: AppTextStyles.h2.copyWith(
-                  letterSpacing: 8,
-                ),
-                decoration: const InputDecoration(
-                  hintText: '— — — — — —',
-                  prefixIcon: Icon(Icons.pin_outlined),
-                  counterText: '',
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              PrimaryButton(
-                label: 'Vérifier le code',
-                isLoading: _verifyInProgress || authState.isLoading,
-                onPressed: _verifyInProgress ? null : _submitCode,
-              ),
-              const SizedBox(height: AppSpacing.md),
               Center(
-                child: TextButton(
-                  onPressed: _verifyInProgress
-                      ? null
-                      : () => setState(() {
-                            _phoneStep = _PhoneStep.number;
-                            _smsController.clear();
-                          }),
-                  child: Text(
-                    'Changer de numéro',
-                    style: AppTextStyles.bodyMedium.copyWith(
-                      color: cs.primary,
-                      fontWeight: FontWeight.w600,
-                    ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.09),
+                    borderRadius: AppRadius.fullAll,
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.shield_outlined,
+                          color: AppColors.primary, size: 18),
+                      SizedBox(width: AppSpacing.xs),
+                      Text(
+                        'PROTOCOLE DE SÉCURITÉ FIXGUARD™',
+                        style: TextStyle(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ],
-          ),
-        );
-
-      case _PhoneStep.password:
-        return Form(
-          key: _passwordFormKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                decoration: BoxDecoration(
-                  color: cs.primaryContainer,
-                      borderRadius: AppRadius.lgAll,
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.verified_user_outlined,
-                        color: cs.primary, size: 20),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Text(
-                        'Numéro vérifié — choisissez un nouveau mot de passe',
-                        key: const ValueKey('verified-banner'),
-                        style: AppTextStyles.bodySmall.copyWith(
-                          color: cs.primary,
-                          fontWeight: FontWeight.w500,
-                        ),
+              const SizedBox(height: AppSpacing.xl),
+              const Icon(Icons.lock_reset_rounded,
+                  size: 54, color: AppColors.primary),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                'Mot de passe oublié ?',
+                textAlign: TextAlign.center,
+                style: AppTextStyles.h1.copyWith(color: colors.onSurface),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'Choisissez comment vérifier votre identité pour retrouver '
+                'l’accès à votre compte FixNow.',
+                textAlign: TextAlign.center,
+                style: AppTextStyles.bodyMedium
+                    .copyWith(color: colors.onSurfaceVariant),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              SegmentedButton<_RecoveryMethod>(
+                segments: const [
+                  ButtonSegment(
+                    value: _RecoveryMethod.email,
+                    icon: Icon(Icons.email_outlined),
+                    label: Text('Par E-mail'),
+                  ),
+                  ButtonSegment(
+                    value: _RecoveryMethod.sms,
+                    icon: Icon(Icons.sms_outlined),
+                    label: Text('Par SMS ⚡'),
+                  ),
+                ],
+                selected: {_method},
+                showSelectedIcon: false,
+                onSelectionChanged: (selection) =>
+                    setState(() => _method = selection.first),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              if (isEmail)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.1),
+                      borderRadius: AppRadius.fullAll,
+                    ),
+                    child: const Text(
+                      'Recommandé',
+                      style: TextStyle(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 11,
                       ),
                     ),
-                  ],
+                  ),
                 ),
+              const SizedBox(height: AppSpacing.md),
+              Form(
+                key: _formKey,
+                child: isEmail
+                    ? TextFormField(
+                        key: const ValueKey('recovery-email'),
+                        controller: _emailController,
+                        validator: Validators.email,
+                        keyboardType: TextInputType.emailAddress,
+                        autofillHints: const [AutofillHints.email],
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) => _sendEmail(),
+                        decoration: InputDecoration(
+                          hintText: 'Adresse e-mail',
+                          prefixIcon: const Icon(Icons.email_outlined),
+                          suffixIcon: IconButton(
+                            tooltip: 'Effacer',
+                            onPressed: _emailController.clear,
+                            icon: const Icon(Icons.close),
+                          ),
+                          helperText:
+                              'Le lien de réinitialisation est valable 15 minutes.',
+                        ),
+                      )
+                    : TextFormField(
+                        key: const ValueKey('recovery-phone'),
+                        controller: _phoneController,
+                        validator: _validatePhone,
+                        keyboardType: TextInputType.phone,
+                        autofillHints: const [AutofillHints.telephoneNumber],
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) => _continueBySms(),
+                        decoration: const InputDecoration(
+                          hintText: '12 345 678',
+                          prefixIcon: Icon(Icons.phone_outlined),
+                          prefix: Padding(
+                            padding: EdgeInsets.only(right: AppSpacing.sm),
+                            child: Text('🇹🇳 +216'),
+                          ),
+                        ),
+                      ),
               ),
-              const SizedBox(height: AppSpacing.lg),
-              TextFormField(
-                controller: _passwordController,
-                validator: Validators.password,
-                obscureText: true,
-                textInputAction: TextInputAction.next,
-                autofillHints: const [AutofillHints.newPassword],
-                decoration: const InputDecoration(
-                  hintText: 'Nouveau mot de passe',
-                  prefixIcon: Icon(Icons.lock_outline),
+              if (!isEmail)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
+                  child: Text(
+                    'Saisissez le numéro mobile lié à votre compte.',
+                    style: AppTextStyles.bodySmall
+                        .copyWith(color: colors.onSurfaceVariant),
+                  ),
                 ),
-              ),
+              if (state.error != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  state.error!,
+                  style: AppTextStyles.bodySmall.copyWith(color: colors.error),
+                ),
+              ],
               const SizedBox(height: AppSpacing.lg),
-              TextFormField(
-                controller: _confirmController,
-                validator: (value) =>
-                    Validators.confirmPassword(value, _passwordController.text),
-                obscureText: true,
-                textInputAction: TextInputAction.done,
-                onFieldSubmitted: (_) => _savePassword(),
-                autofillHints: const [AutofillHints.newPassword],
-                decoration: const InputDecoration(
-                  hintText: 'Confirmer le mot de passe',
-                  prefixIcon: Icon(Icons.lock_reset_outlined),
+              SizedBox(
+                height: 54,
+                child: ElevatedButton(
+                  onPressed: state.isLoading
+                      ? null
+                      : isEmail
+                          ? _sendEmail
+                          : _continueBySms,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: AppRadius.mdAll,
+                    ),
+                  ),
+                  child: state.isLoading
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(isEmail
+                          ? 'Envoyer le lien de réinitialisation →'
+                          : 'Envoyer le code SMS'),
                 ),
               ),
               const SizedBox(height: AppSpacing.xxl),
-              PrimaryButton(
-                label: 'Enregistrer le mot de passe',
-                isLoading: authState.isLoading,
-                onPressed: authState.isLoading ? null : _savePassword,
+              const _HowItWorksCard(),
+              const SizedBox(height: AppSpacing.md),
+              TextButton(
+                onPressed: () => context.go('/login'),
+                child: const Text(
+                  'Vous vous souvenez de votre mot de passe ? '
+                  'Se connecter à mon compte',
+                  textAlign: TextAlign.center,
+                ),
               ),
             ],
           ),
-        );
-    }
+        ),
+      ),
+    );
   }
+}
+
+class _HowItWorksCard extends StatelessWidget {
+  const _HowItWorksCard();
+
+  static const _steps = [
+    'Vérification d’identité',
+    'Réception du lien ou SMS',
+    'Nouveau mot de passe sécurisé',
+  ];
+
+  @override
+  Widget build(BuildContext context) => Card(
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Comment ça marche ?', style: AppTextStyles.h4),
+              const SizedBox(height: AppSpacing.md),
+              for (var index = 0; index < _steps.length; index++) ...[
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 14,
+                      backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+                      child: Text(
+                        '${index + 1}',
+                        style: const TextStyle(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(child: Text(_steps[index])),
+                  ],
+                ),
+                if (index < _steps.length - 1)
+                  const SizedBox(height: AppSpacing.md),
+              ],
+            ],
+          ),
+        ),
+      );
 }

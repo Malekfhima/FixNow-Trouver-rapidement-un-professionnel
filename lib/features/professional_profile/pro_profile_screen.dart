@@ -174,7 +174,7 @@ class ProProfileScreen extends ConsumerWidget {
                               style: AppTextStyles.bodySmall,
                             ),
                           ),
-                          Text('${pro.hourlyRate.toStringAsFixed(0)} €/heure',
+                          Text('${pro.hourlyRate.toStringAsFixed(0)} TND/heure',
                               style: AppTextStyles.h4.copyWith(
                                 color: AppColors.primary,
                               )),

@@ -3,6 +3,43 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+abstract interface class GoogleSignInGateway {
+  Future<GoogleSignInAccount?> signIn();
+  Future<void> signOut();
+  Future<void> disconnect();
+}
+
+class _GoogleSignInPluginGateway implements GoogleSignInGateway {
+  static final _instance = GoogleSignIn.instance;
+  static Future<void>? _initialization;
+
+  Future<void> _ensureInitialized() =>
+      _initialization ??= _instance.initialize();
+
+  @override
+  Future<GoogleSignInAccount?> signIn() async {
+    await _ensureInitialized();
+    try {
+      return await _instance.authenticate();
+    } on GoogleSignInException catch (error) {
+      if (error.code == GoogleSignInExceptionCode.canceled) return null;
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> signOut() async {
+    await _ensureInitialized();
+    await _instance.signOut();
+  }
+
+  @override
+  Future<void> disconnect() async {
+    await _ensureInitialized();
+    await _instance.disconnect();
+  }
+}
+
 /// Thrown when the user closes the Google account sheet without choosing
 /// an account — not an error worth showing as a failure.
 class GoogleSignInAbortedException implements Exception {
@@ -19,7 +56,7 @@ final authStateProvider = StreamProvider<User?>((ref) {
 
 /// Provides the current Firebase User (or null).
 final currentUserProvider = Provider<User?>((ref) {
-  return ref.watch(authStateProvider).valueOrNull;
+  return ref.watch(authStateProvider).value;
 });
 
 /// Service that wraps Firebase Authentication methods.
@@ -27,12 +64,12 @@ final currentUserProvider = Provider<User?>((ref) {
 /// [auth] and [google] are injectable for tests (mocks); they default to
 /// the real Firebase/Google instances.
 class FirebaseAuthService {
-  FirebaseAuthService({FirebaseAuth? auth, GoogleSignIn? google})
+  FirebaseAuthService({FirebaseAuth? auth, GoogleSignInGateway? google})
       : _auth = auth ?? FirebaseAuth.instance,
-        _google = google ?? (kIsWeb ? null : GoogleSignIn());
+        _google = google ?? (kIsWeb ? null : _GoogleSignInPluginGateway());
 
   final FirebaseAuth _auth;
-  final GoogleSignIn? _google;
+  final GoogleSignInGateway? _google;
 
   /// Current signed-in user.
   User? get currentUser => _auth.currentUser;
@@ -92,10 +129,8 @@ class FirebaseAuthService {
       throw const GoogleSignInAbortedException();
     }
 
-    final googleAuth = await googleUser.authentication;
-    final idToken = googleAuth.idToken;
-    final accessToken = googleAuth.accessToken;
-    if (idToken == null && accessToken == null) {
+    final idToken = googleUser.authentication.idToken;
+    if (idToken == null) {
       throw FirebaseAuthException(
         code: 'google-missing-token',
         message:
@@ -105,7 +140,6 @@ class FirebaseAuthService {
     }
 
     final credential = GoogleAuthProvider.credential(
-      accessToken: accessToken,
       idToken: idToken,
     );
 
@@ -174,6 +208,17 @@ class FirebaseAuthService {
       }
       rethrow;
     }
+  }
+
+  /// Applique le mot de passe transmis depuis le lien e-mail sécurisé Firebase.
+  Future<void> confirmPasswordReset({
+    required String code,
+    required String newPassword,
+  }) {
+    return _auth.confirmPasswordReset(
+      code: code,
+      newPassword: newPassword,
+    );
   }
 
   // ── Liaison du numéro de téléphone (reset par SMS) ─────────────

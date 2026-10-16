@@ -23,6 +23,7 @@ class AppUser {
   /// Saved addresses for bookings (maison, bureau…). Private: only the
   /// owner (or an admin) can read this document.
   final List<Address> addresses;
+  final Map<String, bool> preferences;
   final DateTime createdAt;
 
   const AppUser({
@@ -35,6 +36,7 @@ class AppUser {
     this.avatarUrl,
     this.fcmToken,
     this.addresses = const [],
+    this.preferences = const {},
     required this.createdAt,
   });
 
@@ -58,6 +60,8 @@ class AppUser {
           .whereType<Map<String, dynamic>>()
           .map(Address.fromMap)
           .toList(),
+      preferences:
+          Map<String, bool>.from(data['preferences'] as Map? ?? const {}),
       createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
     );
   }
@@ -93,6 +97,7 @@ class AppUser {
       'phone': phone,
       'avatarUrl': avatarUrl,
       'fcmToken': fcmToken,
+      'preferences': preferences,
       'createdAt': FieldValue.serverTimestamp(),
     };
   }
@@ -104,6 +109,7 @@ class AppUser {
     String? avatarUrl,
     String? fcmToken,
     List<Address>? addresses,
+    Map<String, bool>? preferences,
     UserRole? role,
     bool? isPro,
   }) {
@@ -117,6 +123,7 @@ class AppUser {
       avatarUrl: avatarUrl ?? this.avatarUrl,
       fcmToken: fcmToken ?? this.fcmToken,
       addresses: addresses ?? this.addresses,
+      preferences: preferences ?? this.preferences,
       createdAt: createdAt,
     );
   }

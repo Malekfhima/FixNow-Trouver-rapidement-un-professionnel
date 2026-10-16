@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
@@ -73,7 +74,8 @@ class ChatListController extends StateNotifier<ChatListState> {
 
     state = state.copyWith(isLoading: true, error: null);
 
-    final stream = _ref.read(firestoreServiceProvider).userChatsStream(user.uid);
+    final stream =
+        _ref.read(firestoreServiceProvider).userChatsStream(user.uid);
     stream.listen(
       (chats) {
         state = state.copyWith(chats: chats, isLoading: false);
@@ -96,10 +98,8 @@ final chatListControllerProvider =
 final unreadMessagesCountProvider = StreamProvider<int>((ref) {
   final user = ref.watch(currentUserProvider);
   if (user == null) return Stream.value(0);
-  return ref
-      .watch(firestoreServiceProvider)
-      .userChatsStream(user.uid)
-      .map((chats) =>
+  return ref.watch(firestoreServiceProvider).userChatsStream(user.uid).map(
+      (chats) =>
           chats.fold<int>(0, (total, c) => total + c.unreadFor(user.uid)));
 });
 
@@ -164,13 +164,13 @@ class ChatDetailController extends StateNotifier<ChatDetailState> {
 
   /// Uploads an image and sends it as a chat message.
   /// Uses [XFile] directly from ImagePicker — no dart:io needed.
-  Future<void> sendImage() async {
+  Future<void> sendImage({ImageSource source = ImageSource.gallery}) async {
     final user = _ref.read(currentUserProvider);
     if (user == null) return;
 
     try {
       final picked = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
+        source: source,
         maxWidth: 1600,
         maxHeight: 1600,
         imageQuality: 75,
@@ -282,8 +282,8 @@ class ChatDetailController extends StateNotifier<ChatDetailState> {
   }
 }
 
-final chatDetailControllerProvider = StateNotifierProvider.family<
-    ChatDetailController, ChatDetailState, String>(
+final chatDetailControllerProvider =
+    StateNotifierProvider.family<ChatDetailController, ChatDetailState, String>(
   (ref, chatId) => ChatDetailController(ref, chatId),
 );
 

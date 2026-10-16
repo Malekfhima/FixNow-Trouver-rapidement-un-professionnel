@@ -59,7 +59,7 @@ Identifiant application harmonisé sur **toutes les plateformes** :
 
 ### 1.5 CI GitHub Actions (`.github/workflows/ci.yml`)
 - job `flutter` : `flutter analyze` + `flutter test` sur `ubuntu-latest`
-  (Flutter 3.44.9 stable) ;
+  (Flutter 3.47.6 stable) ;
 - job `firestore-rules` : Node 20 + Java 17 + `npm ci` + `npm run test:rules`
   sur l'émulateur Firestore (notamment le refus des champs de paiement non vérifiés) —
   Java n'étant pas disponible en local, ce job est le seul endroit où ces

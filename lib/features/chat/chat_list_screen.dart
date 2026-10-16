@@ -106,7 +106,7 @@ class _ChatListItem extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final currentUser = ref.watch(currentUserProvider);
     final otherId = chat.clientId == currentUser?.uid ? chat.proId : chat.clientId;
-    final other = ref.watch(userByIdProvider(otherId)).valueOrNull;
+    final other = ref.watch(userByIdProvider(otherId)).value;
     final unread = currentUser == null ? 0 : chat.unreadFor(currentUser.uid);
 
     return Semantics(
