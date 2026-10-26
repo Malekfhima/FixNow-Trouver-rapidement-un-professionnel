@@ -9,6 +9,8 @@ Ce document couvre la configuration **Google Sign-In** (Android) et
 
 > Les identifiants Firebase **client** (apiKey, appId, senderId…) ne sont pas
 > des secrets : la sécurité repose sur les règles Firestore/Storage + App Check.
+> Le service worker Web initialise Firebase avec la configuration publique de
+> l'application Web ; il ne doit jamais contenir de clé Admin ou de secret privé.
 
 ---
 
@@ -238,3 +240,25 @@ Ainsi, aucun client ID Google supplémentaire dans une balise `<meta>` de
 
 Les empreintes SHA-1/SHA-256 et `google-services.json` concernent le flux
 Android ; ils ne configurent pas le client Web.
+
+### 3.4 Notifications push Web
+
+Le fichier `web/firebase-messaging-sw.js` est requis par Firebase Messaging
+pour enregistrer les notifications en arrière-plan. Il doit être servi à la
+racine du domaine avec le type MIME JavaScript (pas une page HTML 404).
+
+1. Dans Firebase Console → **Paramètres du projet → Cloud Messaging →
+   Configuration Web**, créez ou récupérez la paire de clés Web Push.
+2. Copiez la **clé publique** dans `FIREBASE_WEB_VAPID_KEY` du fichier `.env`.
+   La clé privée ne doit jamais être copiée dans l'application.
+3. Vérifiez que la configuration Firebase publique de
+   `web/firebase-messaging-sw.js` correspond à l'application Web enregistrée.
+4. Redémarrez l'application avec `--dart-define-from-file=.env`, puis servez-la
+   en HTTPS (ou sur `localhost`). Rechargez sans cache pour actualiser le
+   service worker.
+5. Si Chrome indique que l'autorisation a été bloquée après plusieurs refus,
+   ouvrez les paramètres du site via l'icône à gauche de l'adresse, réinitialisez
+   **Notifications** sur « Demander », rechargez et acceptez la demande.
+
+Sans VAPID, l'application n'essaie pas de demander l'autorisation ni de créer
+un jeton FCM Web. Les notifications dans l'application restent disponibles.

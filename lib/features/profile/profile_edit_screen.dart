@@ -81,7 +81,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
         'phone': _phoneController.text.trim().isEmpty
             ? null
             : _phoneController.text.trim(),
-        if (avatarUrl != null) 'avatarUrl': avatarUrl,
+        'avatarUrl': ?avatarUrl,
       });
 
       await ref

@@ -438,12 +438,12 @@ class _MessageBubble extends StatelessWidget {
                       imageUrl: message.imageUrl!,
                       width: 220,
                       fit: BoxFit.cover,
-                      placeholder: (_, __) => const SizedBox(
+                      placeholder: (_, _) => const SizedBox(
                         width: 220,
                         height: 140,
                         child: Center(child: CircularProgressIndicator()),
                       ),
-                      errorWidget: (_, __, ___) => const SizedBox(
+                      errorWidget: (_, _, _) => const SizedBox(
                         width: 220,
                         height: 60,
                         child: Center(child: Icon(Icons.broken_image_outlined)),

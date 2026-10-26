@@ -31,7 +31,7 @@ class RequestPhotoGallery extends StatelessWidget {
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: photoUrls.length,
-            separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
+            separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),
             itemBuilder: (context, index) {
               final url = photoUrls[index];
               return GestureDetector(
@@ -44,10 +44,10 @@ class RequestPhotoGallery extends StatelessWidget {
                     child: CachedNetworkImage(
                       imageUrl: url,
                       fit: BoxFit.cover,
-                      placeholder: (_, __) => Container(
+                      placeholder: (_, _) => Container(
                         color: Theme.of(context).colorScheme.surfaceContainerHigh,
                       ),
-                      errorWidget: (_, __, ___) => Container(
+                      errorWidget: (_, _, _) => Container(
                         color: Theme.of(context).colorScheme.surfaceContainerHigh,
                         child: const Icon(Icons.broken_image_outlined),
                       ),
@@ -65,7 +65,7 @@ class RequestPhotoGallery extends StatelessWidget {
   void _openViewer(BuildContext context, List<String> urls, int initial) {
     Navigator.of(context).push(PageRouteBuilder<void>(
       opaque: false,
-      pageBuilder: (_, __, ___) => _PhotoViewer(urls: urls, initial: initial),
+      pageBuilder: (_, _, _) => _PhotoViewer(urls: urls, initial: initial),
     ));
   }
 }
@@ -109,10 +109,10 @@ class _PhotoViewerState extends State<_PhotoViewer> {
             child: CachedNetworkImage(
               imageUrl: widget.urls[index],
               fit: BoxFit.contain,
-              placeholder: (_, __) => const Center(
+              placeholder: (_, _) => const Center(
                 child: CircularProgressIndicator(),
               ),
-              errorWidget: (_, __, ___) => const Icon(
+              errorWidget: (_, _, _) => const Icon(
                 Icons.broken_image_outlined,
                 color: Colors.white,
                 size: 64,

@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart'
-    show LicenseEntryWithLineBreaks, LicenseRegistry, kDebugMode, kReleaseMode;
+    show
+        LicenseEntryWithLineBreaks,
+        LicenseRegistry,
+        kDebugMode,
+        kIsWeb,
+        kReleaseMode;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -27,16 +32,16 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   GoogleFonts.config.allowRuntimeFetching = false;
   LicenseRegistry.addLicense(() async* {
-    yield LicenseEntryWithLineBreaks(
-      ['Plus Jakarta Sans'],
-      await rootBundle.loadString('assets/google_fonts/OFL.txt'),
-    );
+    yield LicenseEntryWithLineBreaks([
+      'Plus Jakarta Sans',
+    ], await rootBundle.loadString('assets/google_fonts/OFL.txt'));
   });
 
   // Initialize Firebase (skip if not configured)
   try {
     await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform);
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
     FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
     firebaseInitialized = true;
   } catch (e) {
@@ -49,7 +54,7 @@ void main() async {
   // Aucun secret n'est commité :
   //   - provider debug → coller le jeton affiché en console dans
   //     Firebase Console > App Check > Enregistrement des appareils (dev),
-  if (firebaseInitialized) {
+  if (firebaseInitialized && !kIsWeb) {
     try {
       await FirebaseAppCheck.instance.activate(
         providerAndroid: kReleaseMode
@@ -77,10 +82,7 @@ void main() async {
   bindNotificationRouter(container);
 
   runApp(
-    UncontrolledProviderScope(
-      container: container,
-      child: const FixNowApp(),
-    ),
+    UncontrolledProviderScope(container: container, child: const FixNowApp()),
   );
 }
 
@@ -116,8 +118,7 @@ class FixNowApp extends ConsumerWidget {
                         ),
                       ),
                     );
-              final policyStripHeight =
-                  32 + MediaQuery.paddingOf(context).top;
+              final policyStripHeight = 32 + MediaQuery.paddingOf(context).top;
               return Column(
                 children: [
                   if (constraints.maxHeight >= policyStripHeight)

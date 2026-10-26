@@ -26,9 +26,21 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+            <!-- Deep links (obligatoire pour que go_router reçoive les URIs) -->
+            <meta-data
+              android:name="flutter.deeplinking_enabled"
+              android:value="true"
+              />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <!-- Deep link e-mail OTP : fixnow://fixnow.app/verify-otp?code=… -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="fixnow" android:host="fixnow.app"/>
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.

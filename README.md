@@ -24,7 +24,7 @@ devis, suivi des demandes, messagerie et avis.
 | Notifications | In-app (Firestore) + locales (`flutter_local_notifications`, payload JSON) ; token FCM conservé pour une migration Functions |
 | Paiement | Aucun paiement en ligne intégré ; le règlement se fait directement entre client et professionnel |
 | Sécurité | Règles Firestore par rôle (`client` / `pro` / `admin`) + **222 tests d'émulateur** |
-| CI | GitHub Actions : `flutter analyze` + `flutter test` (78 tests), puis `npm run test:rules` (Node 20 + Java 17) |
+| CI | GitHub Actions : `flutter analyze` + `flutter test` (90 tests), puis `npm run test:rules` (Node 20 + Java 17) |
 
 ---
 
@@ -106,7 +106,10 @@ FIREBASE_WEB_APP_ID=
 ```
 
 La liste complète des variables Firebase est dans [``.env.example``](.env.example) :
-aucune clé n'est en dur dans le dépôt, et ``.env`` reste ignoré par Git.
+les secrets restent hors du dépôt et ``.env`` est ignoré par Git. La
+configuration Firebase Web intégrée au service worker est publique (elle ne
+doit jamais contenir de clé Admin ou de clé privée). Pour les notifications
+push Web, renseignez aussi ``FIREBASE_WEB_VAPID_KEY`` dans ``.env``.
 
 Après avoir modifié `.env`, arrêtez puis relancez l'application avec cette
 commande : les `--dart-define` sont intégrés à la compilation et ne sont pas
@@ -331,14 +334,14 @@ Définies dans [`firestore.rules`](firestore.rules), déployables via
 # Analyse statique (0 erreur attendue)
 flutter analyze
 
-# Tests unitaires et widgets (78 tests)
+# Tests unitaires et widgets (90 tests)
 flutter test
 
 # Tests des règles Firestore — 222 tests sur l'émulateur (Node + Java requis)
 npm run test:rules
 ```
 
-**Flutter — 13 fichiers, 78 tests :**
+**Flutter — 16 fichiers, 90 tests :**
 
 - `test/widget_test.dart` — démarrage de l'app (override d'auth, sans Firebase).
 - `test/critical_screens_test.dart` + `test/quality_screens_test.dart` — écrans

@@ -4,7 +4,7 @@ module.exports = {
     node: true,
   },
   parserOptions: {
-    "ecmaVersion": 2018,
+    "ecmaVersion": 2022,
   },
   extends: [
     "eslint:recommended",
@@ -22,6 +22,22 @@ module.exports = {
         mocha: true,
       },
       rules: {},
+    },
+    {
+      // Fichiers de test : longueur de ligne et JSDoc rescassés.
+      files: ["*test*"],
+      rules: {
+        "max-len": "off",
+        "require-jsdoc": "off",
+      },
+    },
+    {
+      // Template HTML d'email : styles inline longs (layout <table>)
+      // incompatibles avec la limite 80 colonnes sans casser le rendu.
+      files: ["otp_email_template.js"],
+      rules: {
+        "max-len": "off",
+      },
     },
   ],
   globals: {},

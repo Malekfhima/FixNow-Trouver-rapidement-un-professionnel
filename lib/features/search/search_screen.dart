@@ -599,7 +599,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       padding: const EdgeInsets.all(AppSpacing.xl),
       itemCount: searchState.results.length +
           (searchState.isLoadingMore ? 1 : 0),
-      separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.lg),
+      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.lg),
       itemBuilder: (context, index) {
         if (index >= searchState.results.length) {
           // Pied de liste : chargement de la page suivante.

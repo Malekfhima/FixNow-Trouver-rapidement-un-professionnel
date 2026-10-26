@@ -164,7 +164,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen>
       child: ListView.separated(
         padding: const EdgeInsets.all(AppSpacing.lg),
         itemCount: requests.length + (live == null ? 1 : 2),
-        separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
+        separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
         itemBuilder: (context, index) {
           if (live != null && index == 0) {
             return _ActiveMissionCard(request: live);

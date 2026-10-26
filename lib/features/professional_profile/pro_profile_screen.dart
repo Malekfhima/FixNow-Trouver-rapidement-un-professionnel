@@ -219,12 +219,12 @@ class ProProfileScreen extends ConsumerWidget {
                         child: CachedNetworkImage(
                           imageUrl: pro.gallery[index],
                           fit: BoxFit.cover,
-                          placeholder: (_, __) => Container(
+                          placeholder: (_, _) => Container(
                             color: Theme.of(context)
                                 .colorScheme
                                 .surfaceContainerHigh,
                           ),
-                          errorWidget: (_, __, ___) => Container(
+                          errorWidget: (_, _, _) => Container(
                             color: Theme.of(context).colorScheme.primaryContainer,
                             child: Center(
                               child: Icon(Icons.broken_image_outlined,

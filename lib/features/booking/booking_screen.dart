@@ -244,7 +244,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                 alignment: Alignment.centerRight,
                 child: ValueListenableBuilder<TextEditingValue>(
                   valueListenable: _descriptionController,
-                  builder: (_, value, __) => Text('${value.text.length}/500',
+                  builder: (_, value, _) => Text('${value.text.length}/500',
                       style: AppTextStyles.caption),
                 ),
               ),

@@ -373,14 +373,14 @@ class _ProProfileEditScreenState extends ConsumerState<ProProfileEditScreen> {
                                           width: 96,
                                           height: 96,
                                           fit: BoxFit.cover,
-                                          placeholder: (_, __) => Container(
+                                          placeholder: (_, _) => Container(
                                             color: Theme.of(context)
                                                 .colorScheme
                                                 .surfaceContainerHigh,
                                             width: 96,
                                             height: 96,
                                           ),
-                                          errorWidget: (_, __, ___) => Container(
+                                          errorWidget: (_, _, _) => Container(
                                             color: Theme.of(context)
                                                 .colorScheme
                                                 .surfaceContainerHigh,

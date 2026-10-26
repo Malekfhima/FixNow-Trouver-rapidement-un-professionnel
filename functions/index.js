@@ -13,9 +13,20 @@
  */
 
 const {setGlobalOptions} = require("firebase-functions");
+const {defineSecret} = require("firebase-functions/params");
 const {onDocumentCreated} = require("firebase-functions/v2/firestore");
+const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const logger = require("firebase-functions/logger");
 const admin = require("firebase-admin");
+const {
+  generateOtpCode,
+  hashOtpCode,
+  buildOtpSubject,
+  buildVerifyLinks,
+  renderOtpHtml,
+  renderOtpPlainText,
+} = require("./otp_email_template");
+const {sendOtpEmail} = require("./otp_email_sender");
 
 admin.initializeApp();
 
@@ -101,6 +112,198 @@ async function sendToUser(uid, options) {
     }
   }
 }
+
+/**
+ * ── Vérification OTP par EMAIL ────────────────────────────────────────
+ *
+ * Flow sécurisé : le code OTP n'est jamais renvoyé au client :
+ *   1. l'app appelle `requestEmailOtp(email)` (callable) ;
+ *   2. la fonction crée `otpCodes/{otpId}` : email,userName,purpose,
+ *      codeHash (SHA-256 code+sel), expiresAt (+10 min), attempts:0 ;
+ *      le code en clair n'est JAMAIS persisté ;
+ *   3. elle envoie l'email (SendGrid, multipart html/text) avec deux
+ *      liens : deep link fixnow:// et secours https ;
+ *   4. l'app appelle `verifyEmailOtp({email, code})` — vérification
+ *      serveur du hash avec limite de tentatives (5) et de renvois
+ *      (1 e-mail / 60 s par adresse).
+ *
+ * Déploiement (plan Blaze requis pour les Functions) :
+ *   firebase functions:secrets:set SENDGRID_API_KEY
+ *   firebase deploy --only functions
+ */
+
+const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
+const OTP_ATTEMPT_MAX = 5;
+const OTP_RESEND_COOLDOWN_MS = 60 * 1000; // 1 envoi / 60 s
+
+const sendgridKey = defineSecret("SENDGRID_API_KEY");
+
+/**
+ * Normalise une adresse e-mail (trim + minuscules).
+ * @param {string} raw Valeur brute.
+ * @return {string} Adresse normalisée.
+ */
+function normalizeEmail(raw) {
+  return String(raw || "").trim().toLowerCase();
+}
+
+/**
+ * Validation serveur : e-mail bien formé (sans astuce Unicode).
+ * @param {string} email Adresse normalisée.
+ * @return {boolean} true si format plausible.
+ */
+function isPlausibleEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(email) && email.length <= 254;
+}
+
+/**
+ * Callable : demande un code OTP par e-mail (génération + envoi).
+ *
+ * Throttling serveur : maximum 1 envoi toutes les 60 secondes par
+ * adresse — les demandes throttlées sont rejetées en failed-precondition.
+ * @param {!Object} request Contexte onCall (auth + data).
+ * @return {!Promise<!Object>} otpId + liens de vérification.
+ */
+exports.requestEmailOtp = onCall({secrets: [sendgridKey]}, async (request) => {
+  const email =
+      normalizeEmail(request.auth?.token?.email || request.data?.email);
+  if (!isPlausibleEmail(email)) {
+    throw new HttpsError("invalid-argument", "Adresse e-mail invalide.");
+  }
+  const purpose =
+      request.data?.purpose === "recovery" ? "recovery" : "verify";
+  const userName = String(request.data?.userName || "").slice(0, 80);
+
+  const lastQ = await db
+      .collection("otpCodes")
+      .where("email", "==", email)
+      .where("purpose", "==", purpose)
+      .orderBy("createdAt", "desc")
+      .limit(1)
+      .get();
+  const last = lastQ.docs[0];
+  if (last) {
+    const lastAt = last.get("createdAt")?.toMillis?.() ?? 0;
+    if (Date.now() - lastAt < OTP_RESEND_COOLDOWN_MS) {
+      const waitS = Math.ceil(
+          (OTP_RESEND_COOLDOWN_MS - (Date.now() - lastAt)) / 1000,
+      );
+      throw new HttpsError(
+          "failed-precondition",
+          `Un code vient d'être envoyé. Attendez ${waitS} s ` +
+          "avant de redemander.",
+      );
+    }
+  }
+
+  const code = generateOtpCode();
+  const docRef = db.collection("otpCodes").doc();
+  const {appLink, webLink} = buildVerifyLinks(docRef.id, code);
+
+  await docRef.set({
+    email,
+    purpose,
+    userName,
+    codeHash: hashOtpCode(code, docRef.id),
+    attempts: 0,
+    verified: false,
+    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    expiresAt: admin.firestore.Timestamp.fromMillis(Date.now() + OTP_TTL_MS),
+  });
+
+  try {
+    await sendOtpEmail({
+      to: email,
+      subject: buildOtpSubject(code),
+      html: renderOtpHtml({userName, otpCode: code, appLink, webLink}),
+      text: renderOtpPlainText({userName, otpCode: code}),
+    });
+  } catch (err) {
+    // La demande reste en place (le code reste rejouable) mais l'échec
+    // d'acheminement doit être visible côté client.
+    logger.error("Envoi de l'email OTP impossible", {email, err: String(err)});
+    throw new HttpsError(
+        "unavailable",
+        "L'email n'a pas pu être envoyé. Réessayez.",
+    );
+  }
+
+  logger.info("Email OTP envoyé", {email, purpose, otpId: docRef.id});
+  return {
+    otpId: docRef.id,
+    // L'URL fournie est toujours le deep link Flutter (ouverture auto).
+    verifyLink: appLink,
+    webLink,
+  };
+});
+
+/**
+ * Callable : vérifie le code saisi côté client.
+ *
+ * Comparaison du hash avec hashOtpCode(code, otpId) ; expiration 10 min ;
+ * à 5 tentatives échouées le code est bloqué (re-demander un nouveau).
+ * @param {!Object} request Contexte onCall (auth + data).
+ * @return {!Promise<!Object>} verified + purpose.
+ */
+exports.verifyEmailOtp = onCall({}, async (request) => {
+  const email =
+      normalizeEmail(request.auth?.token?.email || request.data?.email);
+  const code = String(request.data?.code || "").replace(/\D/g, "");
+  const otpId = String(request.data?.otpId || "");
+
+  if (!/^[0-9]{6}$/.test(code)) {
+    throw new HttpsError(
+        "invalid-argument",
+        "Entrez le code à 6 chiffres reçu par e-mail.",
+    );
+  }
+
+  const snap = otpId ?
+      await db.collection("otpCodes").doc(otpId).get() :
+      (await db
+          .collection("otpCodes")
+          .where("email", "==", email)
+          .orderBy("createdAt", "desc")
+          .limit(1)
+          .get()).docs[0];
+
+  if (!snap || !snap.exists) {
+    throw new HttpsError(
+        "not-found",
+        "Aucune demande de code active. Demandez un nouveau code.",
+    );
+  }
+
+  const data = snap.data() || {};
+  if (data.verified) return {verified: true, alreadyUsed: true};
+  if ((data.expiresAt?.toMillis?.() ?? 0) < Date.now()) {
+    throw new HttpsError(
+        "deadline-exceeded",
+        "Ce code a expiré. Demandez un nouveau code.",
+    );
+  }
+  if ((data.attempts ?? 0) >= OTP_ATTEMPT_MAX) {
+    throw new HttpsError(
+        "resource-exhausted",
+        "Trop de tentatives. Demandez un nouveau code.",
+    );
+  }
+
+  const ok = data.codeHash === hashOtpCode(code, snap.id);
+  if (ok) {
+    await snap.ref.update({
+      verified: true,
+      verifiedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    return {verified: true, purpose: data.purpose || "verify"};
+  }
+
+  await snap.ref.update({attempts: admin.firestore.FieldValue.increment(1)});
+  throw new HttpsError(
+      "invalid-argument",
+      "Code incorrect. Vérifiez l'email puis réessayez.",
+  );
+});
 
 /**
  * Nouvelle demande de service → notifie le professionnel assigné.

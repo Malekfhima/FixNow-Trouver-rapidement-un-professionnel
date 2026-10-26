@@ -1,4 +1,17 @@
 {
+  "auth": {
+    "providers": {
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "FixNow",
+        "supportEmail": "malekfhima1@gmail.com",
+        "authorizedRedirectUris": [
+          "https://fixnow-dd022.firebaseapp.com/__/auth/handler",
+          "http://localhost"
+        ]
+      }
+    }
+  },
   "firestore": {
     "database": "(default)",
     "location": "nam5",

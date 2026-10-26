@@ -64,7 +64,7 @@ class ChatListScreen extends ConsumerWidget {
                       child: ListView.separated(
                         padding: const EdgeInsets.all(AppSpacing.lg),
                         itemCount: chatState.chats.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
+                        separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
                         itemBuilder: (context, index) {
                           final chat = chatState.chats[index];
                           return _ChatListItem(chat: chat, onTap: () => context.push('/chat/${chat.id}'));

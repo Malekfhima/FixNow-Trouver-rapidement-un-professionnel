@@ -40,6 +40,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   bool _obscureConfirm = true;
   bool _acceptedTerms = false;
 
+  /// Vrai après un essai de soumission sans avoir accepté les CGU :
+  /// affiche l'erreur EN LIGNE sous la case (plus lisible qu'une snackbar seule).
+  bool _showCguError = false;
+
   // ── Étape 2 (optionnelle) : liaison du numéro au compte ───────
   bool _linkStep = false;
   bool _verifyInProgress = false;
@@ -64,10 +68,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   Future<void> _register() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     if (!_acceptedTerms) {
+      setState(() => _showCguError = true);
       AppAlerts.error(context,
           'Veuillez accepter les CGU et la politique de confidentialité.');
       return;
     }
+    setState(() => _showCguError = false);
     final enteredPhone = _phoneController.text.trim();
     final phone =
         phoneAuthEnabled ? TunisiaPhoneNumber.normalize(enteredPhone)! : '';
@@ -148,6 +154,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   /// Firestore est créé par le contrôleur, comme à la connexion).
   Future<void> _registerWithGoogle() async {
     if (!_acceptedTerms) {
+      setState(() => _showCguError = true);
       AppAlerts.error(context,
           'Veuillez accepter les CGU et la politique de confidentialité.');
       return;
@@ -608,17 +615,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 ),
                 const SizedBox(height: AppSpacing.lg),
 
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: _acceptedTerms,
-                  onChanged: (value) =>
-                      setState(() => _acceptedTerms = value ?? false),
-                  title: const Text(
-                      'J’accepte les CGU et la politique de confidentialité.'),
-                  controlAffinity: ListTileControlAffinity.leading,
-                ),
-
-                // ── Divider ─────────────────────────────────────
+                // ── Divider ────────────────────────────────────────
                 Row(
                   children: [
                     Expanded(
@@ -659,6 +656,43 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 const SizedBox(height: AppSpacing.xxl),
 
                 // ── Submit ──────────────────────────────────────
+                // ── CGU — juste au-dessus du bouton pour ne pas être
+                //    manquée (cause n°1 de blocage à l'inscription) ──
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _acceptedTerms,
+                  onChanged: (value) => setState(() {
+                    _acceptedTerms = value ?? false;
+                    if (_acceptedTerms) _showCguError = false;
+                  }),
+                  title: const Text(
+                      'J’accepte les CGU et la politique de confidentialité.'),
+                  controlAffinity: ListTileControlAffinity.leading,
+                ),
+                if (_showCguError)
+                  const Padding(
+                    padding: EdgeInsets.only(
+                      left: AppSpacing.lg,
+                      bottom: AppSpacing.sm,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.error_outline,
+                            size: 16, color: AppColors.error),
+                        SizedBox(width: AppSpacing.xs),
+                        Expanded(
+                          child: Text(
+                            'Cochez la case ci-dessus pour créer votre compte.',
+                            style: TextStyle(
+                                color: AppColors.error, fontSize: 12),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: AppSpacing.md),
+
+                // ── Submit ───────────────────────────
                 PrimaryButton(
                   label: 'Créer mon compte sans frais',
                   isLoading: authState.isLoading,

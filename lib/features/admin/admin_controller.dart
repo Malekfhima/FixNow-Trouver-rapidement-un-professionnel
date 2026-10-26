@@ -10,6 +10,18 @@ import 'package:fixnow/models/professional_model.dart';
 import 'package:fixnow/models/category_model.dart';
 import 'package:fixnow/services/firestore_service.dart';
 
+const adminClaimRequiredMessage =
+    'Accès administrateur refusé. Ce compte doit porter le claim Firebase '
+    'admin: true. Après son attribution, déconnectez-vous puis reconnectez-vous.';
+
+String adminErrorMessage(Object error) {
+  if (error is FirebaseException &&
+      error.code.split('/').last == 'permission-denied') {
+    return adminClaimRequiredMessage;
+  }
+  return ErrorMapper.message(error);
+}
+
 /// Basic platform stats for the admin dashboard.
 class AdminStats {
   final int pros;
@@ -85,15 +97,16 @@ class AdminController extends StateNotifier<AdminState> {
       final pendingSnap = results[0] as QuerySnapshot<Map<String, dynamic>>;
       final prosSnap = results[1] as QuerySnapshot<Map<String, dynamic>>;
       final categories = results[2] as List<ServiceCategory>;
-      final requestsCount =
-          (results[3] as AggregateQuerySnapshot).count ?? 0;
+      final requestsCount = (results[3] as AggregateQuerySnapshot).count ?? 0;
       final usersCount = (results[4] as AggregateQuerySnapshot).count ?? 0;
 
       state = state.copyWith(
         pendingPros: pendingSnap.docs
             .map((d) => Professional.fromFirestore(d))
             .toList(),
-        allPros: prosSnap.docs.map((d) => Professional.fromFirestore(d)).toList(),
+        allPros: prosSnap.docs
+            .map((d) => Professional.fromFirestore(d))
+            .toList(),
         categories: categories,
         isLoading: false,
       );
@@ -104,7 +117,7 @@ class AdminController extends StateNotifier<AdminState> {
         users: usersCount,
       );
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: ErrorMapper.message(e));
+      state = state.copyWith(isLoading: false, error: adminErrorMessage(e));
     }
   }
 
@@ -179,8 +192,9 @@ class AdminController extends StateNotifier<AdminState> {
         .where('status', isEqualTo: 'open')
         .orderBy('createdAt', descending: true)
         .snapshots()
-        .map((snap) =>
-            snap.docs.map((d) => {'id': d.id, ...d.data()}).toList());
+        .map(
+          (snap) => snap.docs.map((d) => {'id': d.id, ...d.data()}).toList(),
+        );
   }
 
   /// Marks a report as resolved or dismissed.
@@ -199,8 +213,8 @@ class AdminController extends StateNotifier<AdminState> {
 
 final adminControllerProvider =
     StateNotifierProvider<AdminController, AdminState>((ref) {
-  return AdminController(ref);
-});
+      return AdminController(ref);
+    });
 
 /// Agrégats affichés dans l'onglet « Statistiques » du dashboard admin.
 class PlatformStats {
@@ -232,14 +246,12 @@ final platformStatsProvider = StreamProvider.autoDispose<PlatformStats>((ref) {
   final prosSnap = db.collection('professionals').snapshots();
   final requestsSnap = db.collection('serviceRequests').snapshots();
 
-  return combineLatest3<QuerySnapshot<Map<String, dynamic>>,
-          QuerySnapshot<Map<String, dynamic>>,
-          QuerySnapshot<Map<String, dynamic>>, PlatformStats>(
-    usersSnap,
-    prosSnap,
-    requestsSnap,
-    _computeStats,
-  );
+  return combineLatest3<
+    QuerySnapshot<Map<String, dynamic>>,
+    QuerySnapshot<Map<String, dynamic>>,
+    QuerySnapshot<Map<String, dynamic>>,
+    PlatformStats
+  >(usersSnap, prosSnap, requestsSnap, _computeStats);
 });
 
 /// Computes [PlatformStats] from the three raw Firestore snapshots.
@@ -274,12 +286,14 @@ PlatformStats _computeStats(
   }
 
   const statuses = [
-    'pending', 'accepted', 'quoted',
-    'inProgress', 'completed', 'cancelled',
+    'pending',
+    'accepted',
+    'quoted',
+    'inProgress',
+    'completed',
+    'cancelled',
   ];
-  final byStatus = <String, int>{
-    for (final s in statuses) s: 0,
-  };
+  final byStatus = <String, int>{for (final s in statuses) s: 0};
   for (final r in requests.docs) {
     final s = r.data()['status'] as String?;
     if (s != null && byStatus.containsKey(s)) byStatus[s] = byStatus[s]! + 1;

@@ -425,8 +425,8 @@ class ProCardSkeletonList extends StatelessWidget {
     return ListView.separated(
       padding: const EdgeInsets.all(AppSpacing.xl),
       itemCount: count,
-      separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.lg),
-      itemBuilder: (_, __) => const ProCardSkeleton(),
+      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.lg),
+      itemBuilder: (_, _) => const ProCardSkeleton(),
     );
   }
 }
@@ -445,8 +445,8 @@ class ProCardSkeletonRow extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
         itemCount: count,
-        separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.lg),
-        itemBuilder: (_, __) => SizedBox(
+        separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.lg),
+        itemBuilder: (_, _) => SizedBox(
           width: MediaQuery.of(context).size.width * 0.82,
           child: const ProCardSkeleton(),
         ),
@@ -473,8 +473,8 @@ class RequestCardSkeletonList extends StatelessWidget {
     return ListView.separated(
       padding: padding,
       itemCount: count,
-      separatorBuilder: (_, __) => SizedBox(height: spacing),
-      itemBuilder: (_, __) => const RequestCardSkeleton(),
+      separatorBuilder: (_, _) => SizedBox(height: spacing),
+      itemBuilder: (_, _) => const RequestCardSkeleton(),
     );
   }
 }
@@ -490,8 +490,8 @@ class ChatSkeletonList extends StatelessWidget {
     return ListView.separated(
       padding: const EdgeInsets.all(AppSpacing.lg),
       itemCount: count,
-      separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
-      itemBuilder: (_, __) => const ChatTileSkeleton(),
+      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
+      itemBuilder: (_, _) => const ChatTileSkeleton(),
     );
   }
 }
@@ -507,8 +507,8 @@ class NotificationSkeletonList extends StatelessWidget {
     return ListView.separated(
       padding: const EdgeInsets.all(AppSpacing.lg),
       itemCount: count,
-      separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
-      itemBuilder: (_, __) => const NotificationTileSkeleton(),
+      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
+      itemBuilder: (_, _) => const NotificationTileSkeleton(),
     );
   }
 }

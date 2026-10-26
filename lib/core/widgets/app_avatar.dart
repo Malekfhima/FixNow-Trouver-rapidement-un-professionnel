@@ -47,14 +47,14 @@ class AppAvatar extends StatelessWidget {
                 child: CachedNetworkImage(
                   imageUrl: url!,
                   fit: BoxFit.cover,
-                  placeholder: (_, __) => Center(
+                  placeholder: (_, _) => Center(
                     child: SizedBox(
                       width: size * 0.35,
                       height: size * 0.35,
                       child: const CircularProgressIndicator(strokeWidth: 2),
                     ),
                   ),
-                  errorWidget: (_, __, ___) => Icon(
+                  errorWidget: (_, _, _) => Icon(
                     icon,
                     size: size * 0.6,
                     color: foregroundColor ?? scheme.primary,

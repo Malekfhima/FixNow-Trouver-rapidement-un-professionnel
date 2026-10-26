@@ -86,8 +86,10 @@ class _AppBindingsState extends ConsumerState<AppBindings> {
           );
         }
       });
-    } catch (_) {
-      // Push setup is best-effort; the app works without it.
+    } catch (error) {
+      if (kDebugMode) {
+        debugPrint('Push notification setup skipped: $error');
+      }
     }
   }
 
@@ -152,8 +154,10 @@ class _AppBindingsState extends ConsumerState<AppBindings> {
         await ref.read(notificationServiceProvider).init(uid);
       }
       _syncedUid = uid;
-    } catch (_) {
-      // Push setup is best-effort; the app works without it.
+    } catch (error) {
+      if (kDebugMode) {
+        debugPrint('FCM token sync skipped: $error');
+      }
     }
     _previousUid = uid;
   }

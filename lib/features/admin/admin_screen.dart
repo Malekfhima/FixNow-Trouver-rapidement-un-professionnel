@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fixnow/core/theme/app_theme.dart';
-import 'package:fixnow/core/services/error_mapper.dart';
 import 'package:fixnow/core/widgets/app_avatar.dart';
 import 'package:fixnow/core/widgets/primary_button.dart';
 import 'package:fixnow/core/widgets/skeleton.dart';
@@ -40,9 +39,12 @@ class _AdminScreenState extends ConsumerState<AdminScreen>
         foregroundColor: Theme.of(context).colorScheme.onSurface,
         bottom: TabBar(
           controller: _tabs,
+          isScrollable: true,
           labelColor: AppColors.primary,
           unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
           indicatorColor: AppColors.primary,
+          tabAlignment: TabAlignment.start,
+          labelPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
           tabs: const [
             Tab(text: 'Validation'),
             Tab(text: 'Pros'),
@@ -58,26 +60,50 @@ class _AdminScreenState extends ConsumerState<AdminScreen>
               spacing: AppSpacing.md,
             )
           : state.error != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.xl),
-                    child: Text(
-                      'Erreur : ${state.error}\n\n'
-                      'Vérifie que ton compte a le rôle « admin » dans Firestore.',
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.admin_panel_settings_outlined,
+                      size: 48,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      'Administration indisponible',
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.h4,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      state.error!,
                       textAlign: TextAlign.center,
                       style: AppTextStyles.bodyMedium,
                     ),
-                  ),
-                )                : TabBarView(
-                  controller: _tabs,
-                  children: [
-                    _ValidationTab(state: state),
-                    _ProsTab(state: state),
-                    _CategoriesTab(state: state),
-                    const _ReportsTab(),
-                    const _StatsTab(),
+                    const SizedBox(height: AppSpacing.lg),
+                    FilledButton.icon(
+                      onPressed: () =>
+                          ref.read(adminControllerProvider.notifier).load(),
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text('Réessayer'),
+                    ),
                   ],
                 ),
+              ),
+            )
+          : TabBarView(
+              controller: _tabs,
+              children: [
+                _ValidationTab(state: state),
+                _ProsTab(state: state),
+                _CategoriesTab(state: state),
+                const _ReportsTab(),
+                const _StatsTab(),
+              ],
+            ),
       floatingActionButton: stats == null
           ? null
           : FloatingActionButton.extended(
@@ -104,10 +130,18 @@ class _ValidationTab extends ConsumerWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.verified_outlined, size: 64, color: AppColors.success),
+            const Icon(
+              Icons.verified_outlined,
+              size: 64,
+              color: AppColors.success,
+            ),
             const SizedBox(height: AppSpacing.lg),
-            Text('Aucun pro en attente',
-                style: AppTextStyles.h4.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            Text(
+              'Aucun pro en attente',
+              style: AppTextStyles.h4.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
           ],
         ),
       );
@@ -116,7 +150,7 @@ class _ValidationTab extends ConsumerWidget {
     return ListView.separated(
       padding: const EdgeInsets.all(AppSpacing.lg),
       itemCount: pending.length,
-      separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
+      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
       itemBuilder: (context, index) {
         final pro = pending[index];
         return _ProCard(
@@ -126,8 +160,10 @@ class _ValidationTab extends ConsumerWidget {
               child: OutlinedButton(
                 onPressed: () =>
                     ref.read(adminControllerProvider.notifier).rejectPro(pro),
-                child: const Text('Refuser',
-                    style: TextStyle(color: AppColors.error)),
+                child: const Text(
+                  'Refuser',
+                  style: TextStyle(color: AppColors.error),
+                ),
               ),
             ),
             const SizedBox(width: AppSpacing.md),
@@ -161,7 +197,7 @@ class _ProsTab extends StatelessWidget {
     return ListView.separated(
       padding: const EdgeInsets.all(AppSpacing.lg),
       itemCount: pros.length,
-      separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
+      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
       itemBuilder: (context, index) {
         final pro = pros[index];
         return ListTile(
@@ -200,9 +236,14 @@ class _StatusChip extends StatelessWidget {
         color: color.withValues(alpha: 0.12),
         borderRadius: AppRadius.fullAll,
       ),
-      child: Text(label,
-          style: TextStyle(
-              color: color, fontSize: 11, fontWeight: FontWeight.w700)),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     );
   }
 }
@@ -226,8 +267,9 @@ class _CategoriesTab extends ConsumerWidget {
               Expanded(
                 child: Text(
                   '${categories.length} catégories',
-                  style: AppTextStyles.bodyMedium
-                      .copyWith(fontWeight: FontWeight.w600),
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               OutlinedButton.icon(
@@ -242,16 +284,20 @@ class _CategoriesTab extends ConsumerWidget {
           child: ListView.separated(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             itemCount: categories.length,
-            separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
+            separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
             itemBuilder: (context, index) {
               final category = categories[index];
               return ListTile(
-                leading: const Icon(Icons.category_outlined,
-                    color: AppColors.primary),
+                leading: const Icon(
+                  Icons.category_outlined,
+                  color: AppColors.primary,
+                ),
                 title: Text(category.name),
                 trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline_rounded,
-                      color: AppColors.error),
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: AppColors.error,
+                  ),
                   onPressed: () => ref
                       .read(adminControllerProvider.notifier)
                       .deleteCategory(category),
@@ -313,19 +359,25 @@ class _ReportsTab extends ConsumerWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.verified_user_outlined,
-                      size: 64, color: AppColors.success),
+                  const Icon(
+                    Icons.verified_user_outlined,
+                    size: 64,
+                    color: AppColors.success,
+                  ),
                   const SizedBox(height: AppSpacing.lg),
-                  Text('Aucun signalement en attente',
-                      style: AppTextStyles.h4
-                          .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                  Text(
+                    'Aucun signalement en attente',
+                    style: AppTextStyles.h4.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 ],
               ),
             )
           : ListView.separated(
               padding: const EdgeInsets.all(AppSpacing.lg),
               itemCount: reports.length,
-              separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
+              separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
               itemBuilder: (context, index) {
                 final report = reports[index];
                 return Container(
@@ -333,7 +385,9 @@ class _ReportsTab extends ConsumerWidget {
                   decoration: BoxDecoration(
                     color: Theme.of(context).colorScheme.surface,
                     borderRadius: AppRadius.lgAll,
-                    border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                    border: Border.all(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
                     boxShadow: AppShadows.sm,
                   ),
                   child: Column(
@@ -341,14 +395,18 @@ class _ReportsTab extends ConsumerWidget {
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.flag_rounded,
-                              color: AppColors.error, size: 18),
+                          const Icon(
+                            Icons.flag_rounded,
+                            color: AppColors.error,
+                            size: 18,
+                          ),
                           const SizedBox(width: AppSpacing.sm),
                           Expanded(
                             child: Text(
                               '${report['targetType'] ?? 'contenu'} · ${report['reason'] ?? 'non précisé'}',
-                              style: AppTextStyles.bodyMedium
-                                  .copyWith(fontWeight: FontWeight.w700),
+                              style: AppTextStyles.bodyMedium.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ],
@@ -365,8 +423,10 @@ class _ReportsTab extends ConsumerWidget {
                             child: OutlinedButton(
                               onPressed: () => ref
                                   .read(adminControllerProvider.notifier)
-                                  .resolveReport(report['id'] as String,
-                                      valid: false),
+                                  .resolveReport(
+                                    report['id'] as String,
+                                    valid: false,
+                                  ),
                               child: const Text('Rejeter'),
                             ),
                           ),
@@ -376,8 +436,10 @@ class _ReportsTab extends ConsumerWidget {
                               label: 'Modérer',
                               onPressed: () => ref
                                   .read(adminControllerProvider.notifier)
-                                  .resolveReport(report['id'] as String,
-                                      valid: true),
+                                  .resolveReport(
+                                    report['id'] as String,
+                                    valid: true,
+                                  ),
                             ),
                           ),
                         ],
@@ -411,7 +473,7 @@ class _ReportsTab extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                ErrorMapper.message(e),
+                adminErrorMessage(e),
                 textAlign: TextAlign.center,
                 style: AppTextStyles.bodySmall.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -455,7 +517,7 @@ class _StatsTab extends ConsumerWidget {
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.xl),
           child: Text(
-            'Statistiques indisponibles :\n${ErrorMapper.message(e)}',
+            'Statistiques indisponibles :\n${adminErrorMessage(e)}',
             textAlign: TextAlign.center,
             style: AppTextStyles.bodyMedium,
           ),
@@ -517,8 +579,10 @@ class _StatsTab extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.lg),
-            Text('Demandes par statut',
-                style: AppTextStyles.h4.copyWith(fontWeight: FontWeight.w700)),
+            Text(
+              'Demandes par statut',
+              style: AppTextStyles.h4.copyWith(fontWeight: FontWeight.w700),
+            ),
             const SizedBox(height: AppSpacing.md),
             ...statusLabels.entries.map(
               (e) => _StatCard(
@@ -560,8 +624,7 @@ class _StatCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
         borderRadius: AppRadius.lgAll,
-        border:
-            Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
         boxShadow: AppShadows.sm,
       ),
       child: Row(
@@ -576,12 +639,17 @@ class _StatCard extends StatelessWidget {
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
-            child: Text(label,
-                style: AppTextStyles.bodyMedium.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            child: Text(
+              label,
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
           ),
-          Text(value,
-              style: AppTextStyles.h4.copyWith(fontWeight: FontWeight.w700)),
+          Text(
+            value,
+            style: AppTextStyles.h4.copyWith(fontWeight: FontWeight.w700),
+          ),
           if (trailing != null) ...[
             const SizedBox(width: AppSpacing.sm),
             Text(trailing!, style: AppTextStyles.caption),
@@ -624,13 +692,17 @@ class _ProCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(pro.name,
-                        style: AppTextStyles.bodyMedium
-                            .copyWith(fontWeight: FontWeight.w700)),
+                    Text(
+                      pro.name,
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     Text(
                       '${pro.city} · ${pro.categories.join(', ')} · ${pro.hourlyRate.toInt()} TND/h',
-                      style: AppTextStyles.caption
-                          .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                      style: AppTextStyles.caption.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -639,10 +711,12 @@ class _ProCard extends StatelessWidget {
           ),
           if (pro.bio.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.sm),
-            Text(pro.bio,
-                style: AppTextStyles.bodySmall,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis),
+            Text(
+              pro.bio,
+              style: AppTextStyles.bodySmall,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
           ],
           const SizedBox(height: AppSpacing.md),
           Row(children: actions),

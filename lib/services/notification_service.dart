@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fixnow/features/home/home_controller.dart'
     show userProfileProvider;
 import 'package:fixnow/routing/app_router.dart';
 import 'package:fixnow/services/firebase_auth_service.dart';
 import 'package:fixnow/services/notification_routing.dart';
+
+const _webVapidKey = String.fromEnvironment('FIREBASE_WEB_VAPID_KEY');
 
 /// Background message handler — must be a top-level function.
 @pragma('vm:entry-point')
@@ -47,7 +50,8 @@ class NotificationService {
   /// (`!keyReservation.contains(key)`).
   bool _isDuplicatePush(String location) {
     final now = DateTime.now();
-    final duplicate = location == _lastPushedLocation &&
+    final duplicate =
+        location == _lastPushedLocation &&
         now.difference(_lastPushedAt) < const Duration(seconds: 2);
     if (!duplicate) {
       _lastPushedLocation = location;
@@ -66,8 +70,8 @@ class NotificationService {
   void handleNotificationTap(Map<String, dynamic> data) {
     final type = data['type']?.toString() ?? '';
     // FCM : `requestId`/`chatId` ; in-app : `relatedId`.
-    final relatedId =
-        (data['requestId'] ?? data['chatId'] ?? data['relatedId'])?.toString();
+    final relatedId = (data['requestId'] ?? data['chatId'] ?? data['relatedId'])
+        ?.toString();
     final location = resolveNotificationLocation(
       type: type,
       relatedId: relatedId,
@@ -79,8 +83,7 @@ class NotificationService {
     if (_isDuplicatePush(location)) return;
 
     try {
-      final loggedIn =
-          _routerContainer?.read(authStateProvider).value != null;
+      final loggedIn = _routerContainer?.read(authStateProvider).value != null;
       if (!loggedIn) {
         pendingNavigation = (location: location, at: DateTime.now());
         return;
@@ -105,11 +108,7 @@ class NotificationService {
   /// reste accessible aux pros participants.
   bool _isCurrentUserPro() {
     try {
-      return _routerContainer
-              ?.read(userProfileProvider)
-              .value
-              ?.isPro ??
-          false;
+      return _routerContainer?.read(userProfileProvider).value?.isPro ?? false;
     } catch (_) {
       return false;
     }
@@ -126,9 +125,12 @@ class NotificationService {
   /// notification tap (cold start + background → foreground).
   void registerTapHandlers() {
     // App fully closed → opened via notification.
-    _messaging.getInitialMessage().then((message) {
-      if (message != null) handleNotificationTap(message.data);
-    }).catchError((_) {});
+    _messaging
+        .getInitialMessage()
+        .then((message) {
+          if (message != null) handleNotificationTap(message.data);
+        })
+        .catchError((_) {});
 
     // App in background → brought to foreground by the tap.
     _openedAppSub = FirebaseMessaging.onMessageOpenedApp.listen((message) {
@@ -138,6 +140,10 @@ class NotificationService {
 
   /// Requests permission and retrieves the FCM token.
   Future<String?> init(String uid) async {
+    if (kIsWeb && _webVapidKey.isEmpty) {
+      return null;
+    }
+
     final settings = await _messaging.requestPermission(
       alert: true,
       badge: true,
@@ -145,7 +151,9 @@ class NotificationService {
     );
 
     if (settings.authorizationStatus == AuthorizationStatus.authorized) {
-      final token = await _messaging.getToken();
+      final token = await _messaging.getToken(
+        vapidKey: kIsWeb ? _webVapidKey : null,
+      );
       if (token != null && uid.isNotEmpty) {
         await _saveToken(uid, token);
       }
@@ -168,9 +176,7 @@ class NotificationService {
 
   /// Saves the FCM token to the user's Firestore document.
   Future<void> _saveToken(String uid, String token) async {
-    await _db.collection('users').doc(uid).update({
-      'fcmToken': token,
-    });
+    await _db.collection('users').doc(uid).update({'fcmToken': token});
   }
 
   /// Subscribes to a topic (e.g. category updates, admin alerts).

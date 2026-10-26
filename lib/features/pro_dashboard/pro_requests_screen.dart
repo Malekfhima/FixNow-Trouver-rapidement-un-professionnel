@@ -74,7 +74,7 @@ class _PendingTab extends ConsumerWidget {
     return ListView.separated(
       padding: const EdgeInsets.all(AppSpacing.xl),
       itemCount: requests.length,
-      separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.lg),
+      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.lg),
       itemBuilder: (context, index) {
         final request = requests[index];
         return _PendingCard(request: request);
@@ -259,7 +259,7 @@ class _ActiveTab extends ConsumerWidget {
     return ListView.separated(
       padding: const EdgeInsets.all(AppSpacing.xl),
       itemCount: requests.length,
-      separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.lg),
+      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.lg),
       itemBuilder: (context, index) {
         final request = requests[index];
         return Container(
@@ -342,7 +342,7 @@ class _HistoryList extends StatelessWidget {
     return ListView.separated(
       padding: const EdgeInsets.all(AppSpacing.xl),
       itemCount: requests.length,
-      separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.lg),
+      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.lg),
       itemBuilder: (context, index) {
         final request = requests[index];
         return Container(

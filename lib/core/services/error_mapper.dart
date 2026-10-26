@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:fixnow/services/firebase_auth_service.dart'
     show GoogleSignInAbortedException;
 import 'package:fixnow/services/storage_service.dart' show StorageException;
@@ -20,6 +21,7 @@ class ErrorMapper {
     if (error is GoogleSignInAbortedException) {
       return 'Connexion Google annulée.';
     }
+    if (error is FirebaseFunctionsException) return emailOtpMessage(error);
     if (error is StorageException) return error.message;
     if (error is FirebaseAuthException) return _auth(error);
     if (error is FirebaseException) return _firestore(error);
@@ -45,6 +47,40 @@ class ErrorMapper {
         s.contains('connection')) {
       return 'Pas de connexion internet. Vérifiez votre réseau et réessayez.';
     }
+    return 'Une erreur est survenue. Veuillez réessayer.';
+  }
+
+  /// Traduit les [FirebaseFunctionsException] du backend OTP e-mail
+  /// (codes throw côté functions → messages français).
+  static String emailOtpMessage(FirebaseFunctionsException e) {
+    switch (e.code) {
+      case 'invalid-argument':
+        final detail = e.message ?? '';
+        if (detail.contains('6 chiffres')) {
+          return 'Entrez le code à 6 chiffres reçu par e-mail.';
+        }
+        return detail.isNotEmpty && detail.length < 120
+            ? detail
+            : 'Saisie invalide. Vérifiez les champs du formulaire.';
+      case 'failed-precondition':
+        return (e.message ?? '').isNotEmpty && (e.message ?? '').length < 120
+            ? e.message!
+            : 'Action impossible pour le moment. Réessayez.';
+      case 'deadline-exceeded':
+        return 'Ce code a expiré. Demandez un nouveau code.';
+      case 'resource-exhausted':
+        return 'Trop de tentatives. Demandez un nouveau code.';
+      case 'not-found':
+        return 'Aucune demande de code active. Demandez un nouveau code.';
+      case 'unavailable':
+        return 'Le service de vérification par e-mail est momentanément '
+            'indisponible. Réessayez dans quelques instants.';
+      case 'unauthenticated':
+        return 'Votre session a expiré. Veuillez vous reconnecter.';
+      case 'internal':
+        return 'Une erreur interne est survenue. Réessayez.';
+    }
+    _log(e);
     return 'Une erreur est survenue. Veuillez réessayer.';
   }
 
@@ -87,6 +123,18 @@ class ErrorMapper {
         return 'Ce numéro est déjà associé à un autre compte.';
       case 'provider-already-linked':
         return 'Ce numéro est déjà lié à votre compte.';
+      case 'popup-blocked':
+        return 'Le navigateur a bloqué la fenêtre de connexion Google. '
+            'Autorisez les pop-ups pour ce site, puis réessayez.';
+      case 'cancelled-popup-request':
+      case 'popup-closed-by-user':
+        return 'Connexion Google annulée.';
+      case 'unauthorized-domain':
+        return 'Domaine non autorisé : ajoutez l’adresse du site dans '
+            'Firebase Console → Authentication → Settings → Authorized domains.';
+      case 'account-exists-with-different-credential':
+        return 'Un compte existe déjà avec cet e-mail via une autre méthode '
+            '(e-mail ou SMS). Connectez-vous d’abord avec cette méthode.';
       case 'google-account':
         return 'Ce compte utilise la connexion Google : connectez-vous avec Google (aucun mot de passe à réinitialiser).';
       case 'google-missing-token':

@@ -115,14 +115,16 @@ Future<void> _setSmallPhone(WidgetTester tester) async {
   addTearDown(tester.view.reset);
 }
 
-Widget _wrap(Widget home, FirestoreService fake,
-    {User? user, double scale = 1}) {
+Widget _wrap(
+  Widget home,
+  FirestoreService fake, {
+  User? user,
+  double scale = 1,
+}) {
   return ProviderScope(
     overrides: [
       firestoreServiceProvider.overrideWithValue(fake),
-      authStateProvider.overrideWith(
-        (ref) => Stream<User?>.value(user),
-      ),
+      authStateProvider.overrideWith((ref) => Stream<User?>.value(user)),
     ],
     child: MaterialApp(
       theme: AppTheme.light,
@@ -140,8 +142,9 @@ Widget _wrap(Widget home, FirestoreService fake,
 
 void main() {
   group('Écran critique — Accueil', () {
-    testWidgets('rendu nominal sur petit écran + gros texte, sans overflow',
-        (tester) async {
+    testWidgets('rendu nominal sur petit écran + gros texte, sans overflow', (
+      tester,
+    ) async {
       await _setSmallPhone(tester);
       final fake = _FakeFirestoreService(pros: [_pro()]);
 
@@ -149,20 +152,38 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(find.text('Bonjour 👋'), findsOneWidget,
-          reason: 'salutation en français');
+      expect(
+        find.text('Bonjour'),
+        findsOneWidget,
+        reason: 'salutation en français',
+      );
+      expect(
+        find.byIcon(Icons.waving_hand_rounded),
+        findsOneWidget,
+        reason: 'emoji remplacé par une icône compatible CanvasKit',
+      );
       expect(find.text('Services les plus réservés'), findsOneWidget);
       expect(find.text('Populaire près de vous'), findsOneWidget);
-      expect(find.text('Alice Martin'), findsOneWidget,
-          reason: 'pro « populaire » affiché');
-      expect(find.byTooltip('Voir les notifications'), findsOneWidget,
-          reason: 'cloche à tooltip (accessibilité)');
-      expect(tester.takeException(), isNull,
-          reason: 'aucun RenderFlex overflow à 320 dp / 1.5×');
+      expect(
+        find.text('Alice Martin'),
+        findsOneWidget,
+        reason: 'pro « populaire » affiché',
+      );
+      expect(
+        find.byTooltip('Voir les notifications'),
+        findsOneWidget,
+        reason: 'cloche à tooltip (accessibilité)',
+      );
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'aucun RenderFlex overflow à 320 dp / 1.5×',
+      );
     });
 
-    testWidgets('état vide avec illustration, message et action',
-        (tester) async {
+    testWidgets('état vide avec illustration, message et action', (
+      tester,
+    ) async {
       await _setSmallPhone(tester);
       final fake = _FakeFirestoreService(pros: const []);
 
@@ -176,13 +197,17 @@ void main() {
         findsOneWidget,
         reason: 'état vide : illustration + message',
       );
-      expect(find.text('Voir tout'), findsWidgets,
-          reason: 'action de relance présente');
+      expect(
+        find.text('Voir tout'),
+        findsWidgets,
+        reason: 'action de relance présente',
+      );
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('état d\'erreur : message français + bouton Réessayer',
-        (tester) async {
+    testWidgets('état d\'erreur : message français + bouton Réessayer', (
+      tester,
+    ) async {
       await _setSmallPhone(tester);
       final fake = _FakeFirestoreService(failSearch: true);
 
@@ -202,8 +227,9 @@ void main() {
   });
 
   group('Écran critique — Recherche', () {
-    testWidgets('barre, onglets catégories et résultat à 320 dp / 1.5×',
-        (tester) async {
+    testWidgets('barre, onglets catégories et résultat à 320 dp / 1.5×', (
+      tester,
+    ) async {
       await _setSmallPhone(tester);
       final fake = _FakeFirestoreService(pros: [_pro()]);
 
@@ -213,21 +239,37 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       // UI v2 : AppBar remplacée par la SearchBar M3 avec bouton retour.
-      expect(find.byTooltip('Retour'), findsOneWidget,
-          reason: 'bouton retour de la SearchBar');
-      expect(find.textContaining('Plomberie, fuite d\'eau'), findsOneWidget,
-          reason: 'hint enrichi de la SearchBar');
-      expect(find.textContaining('Plomberie'), findsWidgets,
-          reason: 'chips de catégories');
-      expect(find.text('Alice Martin'), findsOneWidget,
-          reason: 'résultat de recherche affiché');
-      expect(find.byTooltip('Effacer la recherche'), findsNothing,
-          reason: 'pas d\'effacement tant que la champ est vide');
+      expect(
+        find.byTooltip('Retour'),
+        findsOneWidget,
+        reason: 'bouton retour de la SearchBar',
+      );
+      expect(
+        find.textContaining('Plomberie, fuite d\'eau'),
+        findsOneWidget,
+        reason: 'hint enrichi de la SearchBar',
+      );
+      expect(
+        find.textContaining('Plomberie'),
+        findsWidgets,
+        reason: 'chips de catégories',
+      );
+      expect(
+        find.text('Alice Martin'),
+        findsOneWidget,
+        reason: 'résultat de recherche affiché',
+      );
+      expect(
+        find.byTooltip('Effacer la recherche'),
+        findsNothing,
+        reason: 'pas d\'effacement tant que la champ est vide',
+      );
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('état vide : message + action « Réinitialiser les filtres »',
-        (tester) async {
+    testWidgets('état vide : message + action « Réinitialiser les filtres »', (
+      tester,
+    ) async {
       await _setSmallPhone(tester);
       final fake = _FakeFirestoreService(pros: const []);
 
@@ -243,8 +285,9 @@ void main() {
   });
 
   group('Écran critique — Réservation', () {
-    testWidgets('validation en français + budget optionnel, sans crash',
-        (tester) async {
+    testWidgets('validation en français + budget optionnel, sans crash', (
+      tester,
+    ) async {
       await _setSmallPhone(tester);
       final fake = _FakeFirestoreService();
 
@@ -258,24 +301,34 @@ void main() {
         180,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Budget estimé (TND, optionnel)'), findsOneWidget,
-          reason: 'le budget client n\'écrit JAMAIS price (règles)');
+      expect(
+        find.text('Budget estimé (TND, optionnel)'),
+        findsOneWidget,
+        reason: 'le budget client n\'écrit JAMAIS price (règles)',
+      );
 
       // Soumission à vide : messages de validation en français.
       await tester.ensureVisible(find.text('Confirmer la demande'));
       await tester.tap(find.text('Confirmer la demande'));
       await tester.pump();
 
-      expect(find.textContaining('au moins 10 caractères'), findsOneWidget,
-          reason: 'validation FR de la description');
-      expect(tester.takeException(), isNull,
-          reason: 'aucun accès GoRouter hors route (pas d\'exception)');
+      expect(
+        find.textContaining('au moins 10 caractères'),
+        findsOneWidget,
+        reason: 'validation FR de la description',
+      );
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'aucun accès GoRouter hors route (pas d\'exception)',
+      );
     });
   });
 
   group('Écran critique — Chat', () {
-    testWidgets('conversation affichée avec badge de messages non lus',
-        (tester) async {
+    testWidgets('conversation affichée avec badge de messages non lus', (
+      tester,
+    ) async {
       await _setSmallPhone(tester);
       final fake = _FakeFirestoreService(
         chats: [
@@ -296,11 +349,15 @@ void main() {
       await tester.pump(); // session résolue (authStateChanges)
       await tester.pump(const Duration(milliseconds: 50)); // liste des chats
       await tester.pump(const Duration(milliseconds: 50)); // rebuild du nom
-      await tester
-          .pump(const Duration(milliseconds: 50)); // (profil public async)
+      await tester.pump(
+        const Duration(milliseconds: 50),
+      ); // (profil public async)
 
-      expect(find.text('Alice Martin'), findsOneWidget,
-          reason: 'nom via publicProfiles (plus users privé)');
+      expect(
+        find.text('Alice Martin'),
+        findsOneWidget,
+        reason: 'nom via publicProfiles (plus users privé)',
+      );
       expect(find.text('Bonjour, je peux venir demain'), findsOneWidget);
       expect(find.text('3'), findsOneWidget, reason: 'badge non lus');
       expect(tester.takeException(), isNull);

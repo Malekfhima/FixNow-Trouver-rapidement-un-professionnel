@@ -44,6 +44,10 @@ class RoutePaths {
   static const register = '/register';
   static const forgotPassword = '/forgot-password';
   static const otpVerification = '/otp-verification';
+
+  /// Deep link e-mail OTP : fixnow://fixnow.app/verify-otp?code=…&id=…
+  /// (aussi servi en https:// sur le Web).
+  static const verifyOtpEmail = '/verify-otp';
   static const resetPassword = '/reset-password';
   static const passwordResetSuccess = '/password-reset-success';
   static const phoneAuth = '/phone-auth';
@@ -82,8 +86,8 @@ const adminOnlyRoutes = ['/admin'];
 final appRouterProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier<int>(0);
   ref.onDispose(refresh.dispose);
-  ref.listen(authStateProvider, (_, __) => refresh.value++);
-  ref.listen(userProfileProvider, (_, __) => refresh.value++);
+  ref.listen(authStateProvider, (_, _) => refresh.value++);
+  ref.listen(userProfileProvider, (_, _) => refresh.value++);
 
   return GoRouter(
     initialLocation: RoutePaths.home,
@@ -112,6 +116,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           location == RoutePaths.register ||
           location == RoutePaths.forgotPassword ||
           location == RoutePaths.otpVerification ||
+          location == RoutePaths.verifyOtpEmail ||
           location == RoutePaths.resetPassword ||
           location == RoutePaths.passwordResetSuccess ||
           location == RoutePaths.phoneAuth;
@@ -139,6 +144,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // Firebase verifies the OTP; keep this route open to set a new password.
       if (location == RoutePaths.otpVerification &&
           state.uri.queryParameters['purpose'] == 'recovery') {
+        return null;
+      }
+      // Deep link e-mail OTP : accessible connecté ou non (e-mail de
+      // vérification d'inscription/confirmation).
+      if (location == RoutePaths.verifyOtpEmail) {
         return null;
       }
       if (location == RoutePaths.resetPassword ||
@@ -181,6 +191,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: RoutePaths.otpVerification,
         builder: (context, state) => OtpVerificationScreen(
           phoneNumber: state.uri.queryParameters['phone'] ?? '',
+        ),
+      ),
+      GoRoute(
+        path: RoutePaths.verifyOtpEmail,
+        builder: (context, state) => OtpVerificationScreen(
+          phoneNumber: '',
+          purpose: 'email',
+          email: state.uri.queryParameters['email'],
+          initialCode: state.uri.queryParameters['code'],
+          otpId: state.uri.queryParameters['id'],
         ),
       ),
       GoRoute(

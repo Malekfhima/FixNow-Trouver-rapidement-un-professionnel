@@ -14,10 +14,7 @@ import 'package:fixnow/features/notifications/notifications_controller.dart';
 const Color _urgencyCta = Color(0xFFFF6B3D);
 
 /// Bandeau sombre haut de gamme : dégradé #0F172A → #1E293B.
-const List<Color> _urgencyGradient = [
-  Color(0xFF0F172A),
-  Color(0xFF1E293B),
-];
+const List<Color> _urgencyGradient = [Color(0xFF0F172A), Color(0xFF1E293B)];
 
 /// Client Home screen — reproduces the main layout from the mockups.
 ///
@@ -47,7 +44,8 @@ class HomeScreen extends ConsumerWidget {
       backgroundColor: Theme.of(context).colorScheme.surface,
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: () => ref.read(homeControllerProvider.notifier).fetchData(),
+          onRefresh: () =>
+              ref.read(homeControllerProvider.notifier).fetchData(),
           child: SingleChildScrollView(
             physics: const BouncingScrollPhysics(),
             child: Column(
@@ -141,8 +139,7 @@ class HomeScreen extends ConsumerWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: AppTextStyles.label.copyWith(
-                                color:
-                                    Theme.of(context).colorScheme.onSurface,
+                                color: Theme.of(context).colorScheme.onSurface,
                               ),
                             ),
                           ],
@@ -181,7 +178,8 @@ class HomeScreen extends ConsumerWidget {
                     color: Theme.of(context).colorScheme.surface,
                     borderRadius: AppRadius.mdAll,
                     border: Border.all(
-                        color: Theme.of(context).colorScheme.outlineVariant),
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
                   ),
                   child: Icon(
                     Icons.notifications_outlined,
@@ -196,7 +194,9 @@ class HomeScreen extends ConsumerWidget {
                     top: -6,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 5, vertical: 1),
+                        horizontal: 5,
+                        vertical: 1,
+                      ),
                       constraints: const BoxConstraints(minHeight: 16),
                       decoration: BoxDecoration(
                         color: context.semanticColors.accent,
@@ -228,9 +228,17 @@ class HomeScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Bonjour 👋',
-            style: AppTextStyles.bodySmall,
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Bonjour', style: AppTextStyles.bodySmall),
+              const SizedBox(width: AppSpacing.xs),
+              Icon(
+                Icons.waving_hand_rounded,
+                size: 14,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ],
           ),
           Text(
             user?.name ?? 'Utilisateur',
@@ -267,7 +275,9 @@ class HomeScreen extends ConsumerWidget {
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surface,
             borderRadius: AppRadius.xlAll,
-            border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+            border: Border.all(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
             boxShadow: AppShadows.sm,
           ),
           child: Row(
@@ -322,8 +332,7 @@ class HomeScreen extends ConsumerWidget {
                               color: _urgencyCta,
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color:
-                                    Theme.of(context).colorScheme.surface,
+                                color: Theme.of(context).colorScheme.surface,
                                 width: 1.5,
                               ),
                             ),
@@ -391,8 +400,11 @@ class HomeScreen extends ConsumerWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.bolt_rounded,
-                            size: 13, color: Colors.white),
+                        const Icon(
+                          Icons.bolt_rounded,
+                          size: 13,
+                          color: Colors.white,
+                        ),
                         const SizedBox(width: 3),
                         Text(
                           'Dépannage Immédiat (< 20 min)',
@@ -436,7 +448,8 @@ class HomeScreen extends ConsumerWidget {
                 color: Colors.white.withValues(alpha: 0.75),
                 height: 1.45,
               ),
-            ),            const SizedBox(height: AppSpacing.lg),
+            ),
+            const SizedBox(height: AppSpacing.lg),
 
             // ── CTA orange vif « Demande Express »
             //    + indicateur d'arrivée moyenne (14 min).
@@ -502,9 +515,7 @@ class HomeScreen extends ConsumerWidget {
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.08),
         borderRadius: AppRadius.mdAll,
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.15),
-        ),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -546,14 +557,70 @@ class HomeScreen extends ConsumerWidget {
       // que le filtre de l'écran Recherche fonctionne directement.
       // `badge` = micro-badge de tarif indicatif affiché au-dessus de
       // l'icône pastel (spécification « dès 45 TND/h », « 24/7 »…).
-      _ServiceItem(Icons.plumbing_rounded, 'Plombier', AppColors.plomberie, AppColors.plomberieLight, 'Plomberie', 'dès 45 TND/h'),
-      _ServiceItem(Icons.electrical_services_rounded, 'Électricien', AppColors.electricite, AppColors.electriciteLight, 'Électricité', 'dès 50 TND/h'),
-      _ServiceItem(Icons.carpenter_rounded, 'Menuisier', AppColors.menuiserie, AppColors.menuiserieLight, 'Menuiserie', 'sur mesure'),
-      _ServiceItem(Icons.format_paint_rounded, 'Peintre', AppColors.peinture, AppColors.peintureLight, 'Peinture', 'dès 35 TND/h'),
-      _ServiceItem(Icons.construction_rounded, 'Maçon', AppColors.maconnerie, AppColors.maconnerieLight, 'Maçonnerie', 'dès 40 TND/h'),
-      _ServiceItem(Icons.build_circle_rounded, 'Soudeur', AppColors.soudure, AppColors.soudureLight, 'Soudure', 'sur devis'),
-      _ServiceItem(Icons.home_repair_service_rounded, 'Couvreur', AppColors.couverture, AppColors.couvertureLight, 'Couverture', '24/7'),
-      _ServiceItem(Icons.more_horiz_rounded, 'Voir plus', Theme.of(context).colorScheme.onSurfaceVariant, AppColors.soudureLight, null, '+14 métiers'),
+      _ServiceItem(
+        Icons.plumbing_rounded,
+        'Plombier',
+        AppColors.plomberie,
+        AppColors.plomberieLight,
+        'Plomberie',
+        'dès 45 TND/h',
+      ),
+      _ServiceItem(
+        Icons.electrical_services_rounded,
+        'Électricien',
+        AppColors.electricite,
+        AppColors.electriciteLight,
+        'Électricité',
+        'dès 50 TND/h',
+      ),
+      _ServiceItem(
+        Icons.carpenter_rounded,
+        'Menuisier',
+        AppColors.menuiserie,
+        AppColors.menuiserieLight,
+        'Menuiserie',
+        'sur mesure',
+      ),
+      _ServiceItem(
+        Icons.format_paint_rounded,
+        'Peintre',
+        AppColors.peinture,
+        AppColors.peintureLight,
+        'Peinture',
+        'dès 35 TND/h',
+      ),
+      _ServiceItem(
+        Icons.construction_rounded,
+        'Maçon',
+        AppColors.maconnerie,
+        AppColors.maconnerieLight,
+        'Maçonnerie',
+        'dès 40 TND/h',
+      ),
+      _ServiceItem(
+        Icons.build_circle_rounded,
+        'Soudeur',
+        AppColors.soudure,
+        AppColors.soudureLight,
+        'Soudure',
+        'sur devis',
+      ),
+      _ServiceItem(
+        Icons.home_repair_service_rounded,
+        'Couvreur',
+        AppColors.couverture,
+        AppColors.couvertureLight,
+        'Couverture',
+        '24/7',
+      ),
+      _ServiceItem(
+        Icons.more_horiz_rounded,
+        'Voir plus',
+        Theme.of(context).colorScheme.onSurfaceVariant,
+        AppColors.soudureLight,
+        null,
+        '+14 métiers',
+      ),
     ];
 
     return Column(
@@ -601,7 +668,11 @@ class HomeScreen extends ConsumerWidget {
 
   // ── Popular Section ────────────────────────────────────────────────
 
-  Widget _buildPopularSection(BuildContext context, WidgetRef ref, HomeState state) {
+  Widget _buildPopularSection(
+    BuildContext context,
+    WidgetRef ref,
+    HomeState state,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -639,7 +710,8 @@ class HomeScreen extends ConsumerWidget {
         else if (state.error != null)
           ErrorState(
             error: state.error,
-            onRetry: () => ref.read(homeControllerProvider.notifier).fetchData(),
+            onRetry: () =>
+                ref.read(homeControllerProvider.notifier).fetchData(),
           )
         else if (state.popularPros.isEmpty)
           EmptyState(
@@ -659,16 +731,24 @@ class HomeScreen extends ConsumerWidget {
               physics: const BouncingScrollPhysics(),
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
               itemCount: state.popularPros.length,
-              separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.lg),
+              separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.lg),
               itemBuilder: (context, index) {
                 final pro = state.popularPros[index];
                 return SizedBox(
                   width: MediaQuery.of(context).size.width * 0.82,
                   child: ProCard(
                     name: pro.name,
-                    category: pro.categories.isNotEmpty ? pro.categories.first : 'Artisan',
-                    categoryColor: _categoryColor(context, pro.categories.firstOrNull),
-                    categoryBgColor: _categoryBgColor(context, pro.categories.firstOrNull),
+                    category: pro.categories.isNotEmpty
+                        ? pro.categories.first
+                        : 'Artisan',
+                    categoryColor: _categoryColor(
+                      context,
+                      pro.categories.firstOrNull,
+                    ),
+                    categoryBgColor: _categoryBgColor(
+                      context,
+                      pro.categories.firstOrNull,
+                    ),
                     rating: pro.ratingAvg,
                     reviewCount: pro.ratingCount,
                     price: pro.hourlyRate,
@@ -718,7 +798,8 @@ class HomeScreen extends ConsumerWidget {
       'Mécanique': AppColors.mecanique,
       'Artisan': Theme.of(context).colorScheme.onSurfaceVariant,
     };
-    final base = map[category] ?? Theme.of(context).colorScheme.onSurfaceVariant;
+    final base =
+        map[category] ?? Theme.of(context).colorScheme.onSurfaceVariant;
     // En sombre : mélanger vers la couleur de texte du thème (jamais de
     // blanc « en dur ») pour garder le contraste.
     if (Theme.of(context).brightness == Brightness.dark) {
@@ -786,8 +867,9 @@ class _LiveProsChip extends StatelessWidget {
                 color: context.semanticColors.success,
                 boxShadow: [
                   BoxShadow(
-                    color: context.semanticColors.success
-                        .withValues(alpha: 0.35),
+                    color: context.semanticColors.success.withValues(
+                      alpha: 0.35,
+                    ),
                     blurRadius: 4,
                     spreadRadius: 1,
                   ),
@@ -866,9 +948,7 @@ class FixNowGuaranteeCard extends StatelessWidget {
               children: [
                 for (var i = 0; i < _pillars.length; i++) ...[
                   if (i > 0) const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: _GuaranteePillar(pillar: _pillars[i]),
-                  ),
+                  Expanded(child: _GuaranteePillar(pillar: _pillars[i])),
                 ],
               ],
             ),
@@ -897,11 +977,7 @@ class _GuaranteePillar extends StatelessWidget {
             color: cs.primaryContainer,
             borderRadius: AppRadius.smAll,
           ),
-          child: Icon(
-            pillar.icon,
-            size: 20,
-            color: cs.onPrimaryContainer,
-          ),
+          child: Icon(pillar.icon, size: 20, color: cs.onPrimaryContainer),
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
@@ -934,6 +1010,12 @@ class _ServiceItem {
 
   /// Micro-badge de tarif indicatif (ex. « dès 45 TND/h », « 24/7 »).
   final String? badge;
-  _ServiceItem(this.icon, this.label, this.color, this.bgColor, this.category,
-      this.badge);
+  _ServiceItem(
+    this.icon,
+    this.label,
+    this.color,
+    this.bgColor,
+    this.category,
+    this.badge,
+  );
 }
