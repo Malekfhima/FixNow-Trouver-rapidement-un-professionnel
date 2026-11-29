@@ -1,3 +1,13 @@
 {
-    "cmake.sourceDirectory": "C:/Users/wassi/Desktop/FixNow/linux/flutter"
+  "editor.formatOnSave": true,
+  "typescript.tsdk": "mobile/node_modules/typescript/lib",
+  "files.exclude": {
+    "**/node_modules": true,
+    "**/.expo": true
+  },
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/.expo": true,
+    "**/package-lock.json": true
+  }
 }

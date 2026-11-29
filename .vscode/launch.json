@@ -2,23 +2,24 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "FixNow (Chrome)",
+      "name": "API FixNow",
+      "type": "node",
       "request": "launch",
-      "type": "dart",
-      "deviceId": "chrome",
-      "program": "lib/main.dart",
-      "toolArgs": [
-        "--dart-define-from-file=.env"
-      ]
+      "program": "${workspaceFolder}/server/src/server.js",
+      "cwd": "${workspaceFolder}/server",
+      "envFile": "${workspaceFolder}/server/.env",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
     },
     {
-      "name": "FixNow (appareil connecté)",
+      "name": "Mobile FixNow (Expo)",
+      "type": "node",
       "request": "launch",
-      "type": "dart",
-      "program": "lib/main.dart",
-      "toolArgs": [
-        "--dart-define-from-file=.env"
-      ]
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "mobile", "start"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
     }
   ]
 }

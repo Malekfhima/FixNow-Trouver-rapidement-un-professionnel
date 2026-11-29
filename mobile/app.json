@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "FixNow",
+    "slug": "fixnow",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "fixnow",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "FixNow utilise vos photos pour illustrer vos demandes et votre profil."
+        }
+      ]
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.fixnow.app"
+    },
+    "android": {
+      "package": "com.fixnow.app"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

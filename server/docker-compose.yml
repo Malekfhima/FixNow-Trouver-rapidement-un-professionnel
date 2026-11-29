@@ -1,0 +1,38 @@
+# API FixNow + MongoDB (développement / démonstration)
+#
+#   cd server && docker compose up --build
+#
+#   API      : http://localhost:4000
+#   MongoDB  : mongodb://localhost:27017/fixnow
+#
+# Le seed n'est pas lancé automatiquement :
+#   docker compose exec api npm run seed
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - fixnow-mongo:/data/db
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      - mongo
+    environment:
+      PORT: 4000
+      MONGODB_URI: mongodb://mongo:27017/fixnow
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-fixnow}
+      JWT_EXPIRES_IN: 7d
+      CORS_ORIGIN: "*"
+      PUBLIC_URL: http://localhost:4000
+    ports:
+      - "4000:4000"
+    volumes:
+      - fixnow-uploads:/app/uploads
+
+volumes:
+  fixnow-mongo:
+  fixnow-uploads:
