@@ -13,6 +13,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '@/lib/api';
+import { useI18n } from '@/lib/i18n';
 import { useDebounced } from '@/lib/hooks';
 import { colors, radius, spacing } from '@/lib/theme';
 import { errorMessage } from '@/lib/format';
@@ -33,6 +34,7 @@ const RATINGS = [
 ] as const;
 
 export default function SearchScreen() {
+  const { t } = useI18n();
   const params = useLocalSearchParams<{ category?: string }>();
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebounced(query);
@@ -129,9 +131,13 @@ export default function SearchScreen() {
         ListHeaderComponent={
           <View>
             <View style={styles.header}>
-              <Text style={styles.title}>Recherche</Text>
+              <Text style={styles.title}>{t('Recherche')}</Text>
               <Text style={styles.count}>
-                {loading ? 'Chargement…' : `${total} professionnel${total > 1 ? 's' : ''}`}
+                {loading
+                  ? t('Chargement…')
+                  : t(total > 1 ? '{count} professionnels' : '{count} professionnel', {
+                      count: total,
+                    })}
               </Text>
             </View>
 
@@ -139,7 +145,7 @@ export default function SearchScreen() {
               <Ionicons name="search" size={19} color={colors.textTertiary} />
               <TextInput
                 style={styles.searchInput}
-                placeholder="Nom, métier, mot-clé…"
+                placeholder={t('Nom, métier, mot-clé…')}
                 placeholderTextColor={colors.textTertiary}
                 value={query}
                 onChangeText={setQuery}
@@ -156,7 +162,7 @@ export default function SearchScreen() {
               <Ionicons name="location-outline" size={16} color={colors.textTertiary} />
               <TextInput
                 style={styles.cityInput}
-                placeholder="Ville (ex. Lyon)"
+                placeholder={t('Ville (ex. Lyon)')}
                 placeholderTextColor={colors.textTertiary}
                 value={city}
                 onChangeText={setCity}
@@ -166,7 +172,7 @@ export default function SearchScreen() {
 
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
               <Chip
-                label="Tout"
+                label={t('Tout')}
                 active={!category}
                 onPress={() => setCategory(undefined)}
               />
@@ -181,12 +187,12 @@ export default function SearchScreen() {
             </ScrollView>
 
             <View style={styles.filtersRow}>
-              <Text style={styles.filterLabel}>Tri</Text>
+              <Text style={styles.filterLabel}>{t('Tri')}</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
                 {SORTS.map((option) => (
                   <Chip
                     key={option.value}
-                    label={option.label}
+                    label={t(option.label)}
                     active={sort === option.value}
                     onPress={() => setSort(option.value)}
                   />
@@ -195,12 +201,12 @@ export default function SearchScreen() {
             </View>
 
             <View style={styles.filtersRow}>
-              <Text style={styles.filterLabel}>Note</Text>
+              <Text style={styles.filterLabel}>{t('Note')}</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
                 {RATINGS.map((option) => (
                   <Chip
                     key={option.value}
-                    label={option.label}
+                    label={t(option.label)}
                     active={minRating === option.value}
                     onPress={() => setMinRating(option.value)}
                   />
@@ -217,7 +223,7 @@ export default function SearchScreen() {
                 style={styles.reset}
               >
                 <Ionicons name="refresh" size={14} color={colors.primary} />
-                <Text style={styles.resetText}>Réinitialiser les filtres</Text>
+                <Text style={styles.resetText}>{t('Réinitialiser les filtres')}</Text>
               </Pressable>
             ) : null}
 
@@ -232,8 +238,8 @@ export default function SearchScreen() {
           ) : (
             <EmptyState
               icon="search-outline"
-              title="Aucun professionnel trouvé"
-              message="Essayez une autre ville, une autre catégorie ou élargissez vos filtres."
+              title={t('Aucun professionnel trouvé')}
+              message={t('Essayez une autre ville, une autre catégorie ou élargissez vos filtres.')}
             />
           )
         }
@@ -243,7 +249,7 @@ export default function SearchScreen() {
               <ActivityIndicator color={colors.primary} />
             </View>
           ) : items.length > 0 && !hasMore ? (
-            <Text style={styles.endText}>Fin des résultats</Text>
+            <Text style={styles.endText}>{t('Fin des résultats')}</Text>
           ) : undefined
         }
       />

@@ -3,6 +3,7 @@ import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, Text
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api, imageUrl } from '@/lib/api';
+import { useI18n } from '@/lib/i18n';
 import { useAsync } from '@/lib/hooks';
 import { confirmAction, notify } from '@/lib/dialogs';
 import { colors, radius, spacing } from '@/lib/theme';
@@ -23,6 +24,7 @@ export default function OrderScreen() {
 }
 
 function OrderContent() {
+  const { t } = useI18n();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const goBack = useGoBack('/(tabs)/orders');
@@ -74,7 +76,7 @@ function OrderContent() {
   const submitQuote = async () => {
     const price = Number(quotePrice.replace(',', '.'));
     if (!Number.isFinite(price) || price < 0) {
-      setActionError('Montant du devis invalide.');
+      setActionError(t('Montant du devis invalide.'));
       return;
     }
     await run('quote', () => api.post(`/requests/${id}/quote`, { quotePrice: price, quoteNote: quoteNote.trim() || undefined }));
@@ -101,9 +103,9 @@ function OrderContent() {
 
   const report = () => {
     confirmAction(
-      'Signaler cette demande',
-      'Confirmez-vous vouloir signaler ce contenu à la modération ?',
-      'Signaler',
+      t('Signaler cette demande'),
+      t('Confirmez-vous vouloir signaler ce contenu à la modération ?'),
+      t('Signaler'),
       () => {
         void run('report', () =>
           api.post('/reports', {
@@ -111,7 +113,9 @@ function OrderContent() {
             targetId: id,
             reason: 'Signalement envoyé depuis le détail de la demande.',
           }),
-        ).then(() => notify('Merci', 'Votre signalement a été transmis à la modération.'));
+        ).then(() =>
+          notify(t('Merci'), t('Votre signalement a été transmis à la modération.')),
+        );
       },
       { destructive: true },
     );
@@ -120,7 +124,7 @@ function OrderContent() {
   if (loading && !request) {
     return (
       <View style={styles.root}>
-        <Loading label="Chargement de la demande…" />
+        <Loading label={t('Chargement de la demande…')} />
       </View>
     );
   }
@@ -128,8 +132,8 @@ function OrderContent() {
   if (!request) {
     return (
       <View style={styles.root}>
-        <Header onBack={goBack} title="Demande" />
-        <ErrorBanner message={error ?? 'Demande introuvable.'} />
+        <Header onBack={goBack} title={t('Demande')} />
+        <ErrorBanner message={error ?? t('Demande introuvable.')} />
       </View>
     );
   }
@@ -140,7 +144,7 @@ function OrderContent() {
 
   return (
     <View style={styles.root}>
-      <Header onBack={goBack} title="Détail de la demande" />
+      <Header onBack={goBack} title={t('Détail de la demande')} />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Card style={[styles.statusCard, { backgroundColor: meta.bg, borderColor: meta.bg }]}>
           <View style={[styles.statusDot, { backgroundColor: meta.color }]} />
@@ -148,16 +152,16 @@ function OrderContent() {
             <Text style={[styles.statusTitle, { color: meta.color }]}>{meta.label}</Text>
             <Text style={styles.statusText}>
               {request.status === 'quoted'
-                ? 'Un devis attend votre décision.'
+                ? t('Un devis attend votre décision.')
                 : request.status === 'completed'
-                  ? 'La prestation est terminée.'
+                  ? t('La prestation est terminée.')
                   : request.status === 'pending'
-                    ? 'En attente de réponse du professionnel.'
+                    ? t('En attente de réponse du professionnel.')
                     : request.status === 'inProgress'
-                      ? 'La prestation est en cours.'
+                      ? t('La prestation est en cours.')
                       : request.status === 'accepted'
-                        ? 'La demande a été acceptée.'
-                        : `Statut : ${meta.label.toLowerCase()}.`}
+                        ? t('La demande a été acceptée.')
+                        : t('Statut : {status}.', { status: meta.label })}
             </Text>
           </View>
         </Card>
@@ -169,14 +173,16 @@ function OrderContent() {
             <Avatar uri={other.avatarUrl} name={other.name} size={46} />
             <View style={{ flex: 1 }}>
               <Text style={styles.personName}>{other.name}</Text>
-              <Text style={styles.personRole}>{role === 'pro' ? 'Client' : 'Professionnel'}</Text>
+              <Text style={styles.personRole}>
+                {role === 'pro' ? t('Client') : t('Professionnel')}
+              </Text>
             </View>
             {openingChat ? (
               <ActivityIndicator color={colors.primary} />
             ) : (
               <View style={styles.chatLink}>
                 <Ionicons name="chatbubble-outline" size={16} color={colors.primary} />
-                <Text style={styles.chatLinkText}>Message</Text>
+                <Text style={styles.chatLinkText}>{t('Message')}</Text>
               </View>
             )}
           </Pressable>
@@ -186,14 +192,14 @@ function OrderContent() {
           <Card style={styles.quoteCard}>
             <View style={styles.quoteHeader}>
               <Ionicons name="document-text-outline" size={18} color={colors.primary} />
-              <Text style={styles.quoteTitle}>Devis proposé</Text>
+              <Text style={styles.quoteTitle}>{t('Devis proposé')}</Text>
               <Text style={styles.quoteAmount}>{money(request.quotePrice)}</Text>
             </View>
             {request.quoteNote ? <Text style={styles.quoteNote}>{request.quoteNote}</Text> : null}
             {role === 'client' && request.status === 'quoted' ? (
               <View style={styles.quoteActions}>
                 <Button
-                  title="Accepter"
+                  title={t('Accepter')}
                   icon="checkmark"
                   variant="success"
                   size="sm"
@@ -202,7 +208,7 @@ function OrderContent() {
                   style={{ flex: 1 }}
                 />
                 <Button
-                  title="Refuser"
+                  title={t('Refuser')}
                   variant="danger"
                   size="sm"
                   loading={acting === 'status-declined'}
@@ -215,7 +221,7 @@ function OrderContent() {
         ) : null}
 
         <Card style={styles.section}>
-          <Text style={styles.sectionTitle}>Description</Text>
+          <Text style={styles.sectionTitle}>{t('Description')}</Text>
           <Text style={styles.description}>{request.description}</Text>
           {request.photos.length > 0 ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm, marginTop: spacing.md }}>
@@ -227,16 +233,16 @@ function OrderContent() {
         </Card>
 
         <Card style={styles.section}>
-          <Text style={styles.sectionTitle}>Informations</Text>
-          <Row icon="pricetag-outline" label="Catégorie" value={request.category?.name ?? 'Non précisée'} />
-          <Row icon="location-outline" label="Adresse" value={request.address} />
-          <Row icon="calendar-outline" label="Date souhaitée" value={formatDate(request.scheduledDate)} />
-          <Row icon="cash-outline" label="Budget indicatif" value={request.budget != null ? money(request.budget) : '—'} />
-          <Row icon="time-outline" label="Créée le" value={formatDate(request.createdAt, true)} />
+          <Text style={styles.sectionTitle}>{t('Informations')}</Text>
+          <Row icon="pricetag-outline" label={t('Catégorie')} value={request.category?.name ?? t('Non précisée')} />
+          <Row icon="location-outline" label={t('Adresse')} value={request.address} />
+          <Row icon="calendar-outline" label={t('Date souhaitée')} value={formatDate(request.scheduledDate)} />
+          <Row icon="cash-outline" label={t('Budget indicatif')} value={request.budget != null ? money(request.budget) : '—'} />
+          <Row icon="time-outline" label={t('Créée le')} value={formatDate(request.createdAt, true)} />
         </Card>
 
         <Card style={styles.section}>
-          <Text style={styles.sectionTitle}>Historique</Text>
+          <Text style={styles.sectionTitle}>{t('Historique')}</Text>
           {[...request.statusHistory].reverse().map((entry, index) => {
             const entryMeta = statusColors(entry.status);
             return (
@@ -256,10 +262,10 @@ function OrderContent() {
 
         {role === 'pro' && quoteOpen ? (
           <Card style={styles.section}>
-            <Text style={styles.sectionTitle}>Proposer un devis</Text>
+            <Text style={styles.sectionTitle}>{t('Proposer un devis')}</Text>
             <TextInput
               style={styles.input}
-              placeholder="Montant en €"
+              placeholder={t('Montant en €')}
               placeholderTextColor={colors.textTertiary}
               keyboardType="numeric"
               value={quotePrice}
@@ -267,15 +273,15 @@ function OrderContent() {
             />
             <TextInput
               style={[styles.input, styles.inputMultiline]}
-              placeholder="Détail du devis (optionnel)"
+              placeholder={t('Détail du devis (optionnel)')}
               placeholderTextColor={colors.textTertiary}
               value={quoteNote}
               onChangeText={setQuoteNote}
               multiline
             />
             <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm }}>
-              <Button title="Envoyer" size="sm" loading={acting === 'quote'} onPress={submitQuote} style={{ flex: 1 }} />
-              <Button title="Annuler" size="sm" variant="ghost" onPress={() => setQuoteOpen(false)} style={{ flex: 1 }} />
+              <Button title={t('Envoyer')} size="sm" loading={acting === 'quote'} onPress={submitQuote} style={{ flex: 1 }} />
+              <Button title={t('Annuler')} size="sm" variant="ghost" onPress={() => setQuoteOpen(false)} style={{ flex: 1 }} />
             </View>
           </Card>
         ) : null}
@@ -286,13 +292,13 @@ function OrderContent() {
               {request.status === 'pending' ? (
                 <>
                   <Button
-                    title="Accepter la demande"
+                    title={t('Accepter la demande')}
                     icon="checkmark-circle-outline"
                     loading={acting === 'status-accepted'}
                     onPress={() => changeStatus('accepted')}
                   />
                   <Button
-                    title="Refuser"
+                    title={t('Refuser')}
                     variant="outline"
                     loading={acting === 'status-declined'}
                     onPress={() => changeStatus('declined')}
@@ -300,11 +306,11 @@ function OrderContent() {
                 </>
               ) : null}
               {['pending', 'quoted'].includes(request.status) && !quoteOpen ? (
-                <Button title="Proposer un devis" icon="document-text-outline" variant="outline" onPress={() => setQuoteOpen(true)} />
+                <Button title={t('Proposer un devis')} icon="document-text-outline" variant="outline" onPress={() => setQuoteOpen(true)} />
               ) : null}
               {request.status === 'accepted' ? (
                 <Button
-                  title="Démarrer la prestation"
+                  title={t('Démarrer la prestation')}
                   icon="play-outline"
                   loading={acting === 'status-inProgress'}
                   onPress={() => changeStatus('inProgress')}
@@ -312,7 +318,7 @@ function OrderContent() {
               ) : null}
               {request.status === 'inProgress' ? (
                 <Button
-                  title="Marquer comme terminée"
+                  title={t('Marquer comme terminée')}
                   icon="checkmark-done-outline"
                   variant="success"
                   loading={acting === 'status-completed'}
@@ -326,7 +332,7 @@ function OrderContent() {
             <>
               {request.status === 'completed' && !request.reviewed ? (
                 <Button
-                  title="Laisser un avis"
+                  title={t('Laisser un avis')}
                   icon="star-outline"
                   onPress={() => router.push(`/review/${request.id}`)}
                 />
@@ -334,24 +340,24 @@ function OrderContent() {
               {request.status === 'completed' && request.reviewed ? (
                 <View style={styles.done}>
                   <Ionicons name="checkmark-circle" size={17} color={colors.success} />
-                  <Text style={styles.doneText}>Vous avez laissé un avis pour cette prestation.</Text>
+                  <Text style={styles.doneText}>{t('Vous avez laissé un avis pour cette prestation.')}</Text>
                 </View>
               ) : null}
             </>
           ) : null}
 
-          <Button title="Envoyer un message" icon="chatbubble-outline" variant="outline" loading={openingChat} onPress={openChat} />
+          <Button title={t('Envoyer un message')} icon="chatbubble-outline" variant="outline" loading={openingChat} onPress={openChat} />
 
           {canCancel && role !== 'admin' ? (
             <Button
-              title={role === 'client' ? 'Annuler la demande' : 'Annuler'}
+              title={role === 'client' ? t('Annuler la demande') : t('Annuler')}
               variant="danger"
               loading={acting === 'status-cancelled'}
               onPress={() =>
                 confirmAction(
-                  'Annulation',
-                  'Cette action est définitive. Confirmer ?',
-                  'Oui, annuler',
+                  t('Annulation'),
+                  t('Cette action est définitive. Confirmer ?'),
+                  t('Oui, annuler'),
                   () => void changeStatus('cancelled'),
                   { destructive: true },
                 )
@@ -361,13 +367,13 @@ function OrderContent() {
 
           <Pressable onPress={report} style={styles.report}>
             <Ionicons name="flag-outline" size={14} color={colors.textTertiary} />
-            <Text style={styles.reportText}>Signaler</Text>
+            <Text style={styles.reportText}>{t('Signaler')}</Text>
           </Pressable>
         </View>
 
         <Divider />
         <Text style={styles.legal}>
-          Le paiement s’effectue directement entre le client et le professionnel. FixNow ne prélève aucun paiement.
+          {t('Le paiement s’effectue directement entre le client et le professionnel. FixNow ne prélève aucun paiement.')}
         </Text>
         <View style={{ height: spacing.xxxl }} />
       </ScrollView>

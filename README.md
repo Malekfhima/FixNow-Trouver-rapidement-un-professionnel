@@ -39,7 +39,8 @@ FixNow/
 │   │   ├── profile/         # Édition du profil utilisateur
 │   │   └── review/          # Dépôt d'un avis
 │   ├── components/          # UI partagée : ui.tsx (design system), cartes, AuthGate
-│   └── lib/                 # api, auth, socket, dialogs, navigation, format, theme, types
+│   ├── lib/                 # api, auth, socket, dialogs, navigation, format, theme, types
+│   │   └── i18n/            # core.ts (traduction) · fr (source) · en.ts · ar.ts · index.tsx
 │
 ├── server/                  # API REST + Socket.IO
 │   ├── src/
@@ -70,6 +71,31 @@ FixNow/
   d'authentification et le socket vivent dans `lib/auth.tsx`.
 - **Fichiers générés** (`.expo/`, `server/uploads/*`, `node_modules/`) ne sont
   jamais versionnés.
+
+## 🌍 Langues (FR / EN / AR)
+
+L'application est disponible en **français (source), anglais et arabe**, avec
+sélecteur de langue sur l'écran de connexion et dans le profil. La langue est
+conservée entre les lancements (`expo-secure-store` sur mobile,
+`localStorage` sur le web) et l'arabe bascule l'interface en **RTL**.
+
+- Traductions : `mobile/lib/i18n/en.ts` et `ar.ts`, indexées par le **texte
+  français exact**. Une clé manquante retombe sur le français, donc l'ajout de
+  traduction est incrémental et sans risque de crash.
+- Dans un écran : `const { t } = useI18n();` puis `t('Se connecter')` ;
+  interpolation avec `t('{count} avis', { count })`.
+- Hors composant React (ex. `lib/format.ts`), utiliser
+  `translate` / `t` de `lib/i18n/core.ts`.
+- Dates, montants et jours suivent la langue active via `setFormatLocale`.
+- **RTL natif** : `I18nManager.forceRTL` ne s'applique qu'au redémarrage
+  suivant de l'app ; sur le web (`document.dir`) l'effet est immédiat.
+- Les contenus générés par le serveur (titres/corps des notifications, noms de
+  catégories saisis en base) restent en français : ce sont des données, pas de
+  l'UI.
+
+Pour ajouter une langue : créer un dictionnaire dans `lib/i18n/`, l'ajouter à
+`dictionaries` dans `core.ts` et à `LANGUAGES`, puis exposer l'entrée dans
+`LanguageSwitcher`.
 
 ## ⚡ Démarrage rapide
 
@@ -199,3 +225,5 @@ La CI (`.github/workflows/ci.yml`) exécute :
   professionnel.
 - L'application n'est pas encore publiée sur les stores (identifiants
   `com.fixnow.app` définis dans `mobile/app.json`).
+- Les notifications persistées sont rédigées côté serveur en français ;
+  l'interface qui les affiche est traduite, pas leur contenu.

@@ -5,10 +5,12 @@ import { Ionicons } from '@expo/vector-icons';
 import type { Professional } from '@/lib/types';
 import { colors, radius, shadow, spacing } from '@/lib/theme';
 import { money } from '@/lib/format';
+import { useI18n } from '@/lib/i18n';
 import { Avatar, Stars } from './ui';
 
 export function ProCard({ pro, horizontal = false }: { pro: Professional; horizontal?: boolean }) {
   const router = useRouter();
+  const { t } = useI18n();
 
   if (horizontal) {
     return (
@@ -59,7 +61,7 @@ export function ProCard({ pro, horizontal = false }: { pro: Professional; horizo
         <View style={styles.cityRow}>
           <Ionicons name="location-outline" size={13} color={colors.textTertiary} />
           <Text style={styles.city} numberOfLines={1}>
-            {pro.city || 'Ville non renseignée'}
+            {pro.city || t('Ville non renseignée')}
           </Text>
         </View>
       </View>

@@ -3,13 +3,15 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '@/lib/auth';
+import { I18nProvider } from '@/lib/i18n';
 import { colors } from '@/lib/theme';
 
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <AuthProvider>
-        <StatusBar style="dark" />
+      <I18nProvider>
+        <AuthProvider>
+          <StatusBar style="dark" />
         <Stack
           screenOptions={{
             headerShown: false,
@@ -29,8 +31,9 @@ export default function RootLayout() {
           <Stack.Screen name="profile/edit" />
           <Stack.Screen name="pro/edit" />
           <Stack.Screen name="admin/index" />
-        </Stack>
-      </AuthProvider>
+          </Stack>
+        </AuthProvider>
+      </I18nProvider>
     </SafeAreaProvider>
   );
 }

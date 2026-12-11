@@ -3,9 +3,11 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/lib/auth';
+import { useI18n } from '@/lib/i18n';
 import { confirmAction, notify } from '@/lib/dialogs';
 import { colors, radius, shadow, spacing } from '@/lib/theme';
 import { Avatar, Badge, Card, Divider } from '@/components/ui';
+import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 
 const ROLE_LABEL: Record<string, string> = {
   client: 'Client',
@@ -15,13 +17,14 @@ const ROLE_LABEL: Record<string, string> = {
 
 export default function ProfileScreen() {
   const { user, logout, professionalStatus } = useAuth();
+  const { t } = useI18n();
   const router = useRouter();
 
   const confirmLogout = () =>
     confirmAction(
-      'Déconnexion',
-      'Voulez-vous vraiment vous déconnecter ?',
-      'Se déconnecter',
+      t('Déconnexion'),
+      t('Voulez-vous vraiment vous déconnecter ?'),
+      t('Se déconnecter'),
       () => {
         void logout();
       },
@@ -31,22 +34,22 @@ export default function ProfileScreen() {
   const items = [
     {
       icon: 'notifications-outline' as const,
-      label: 'Notifications',
-      hint: 'Demandes, devis et messages',
+      label: t('Notifications'),
+      hint: t('Demandes, devis et messages'),
       onPress: () => router.push('/notifications'),
     },
     {
       icon: 'person-outline' as const,
-      label: 'Mes informations',
-      hint: 'Nom, téléphone, ville, photo',
+      label: t('Mes informations'),
+      hint: t('Nom, téléphone, ville, photo'),
       onPress: () => router.push('/profile/edit'),
     },
     ...(user?.role === 'pro'
       ? [
           {
             icon: 'construct-outline' as const,
-            label: 'Mon profil professionnel',
-            hint: 'Métiers, tarif, zone, photos',
+            label: t('Mon profil professionnel'),
+            hint: t('Métiers, tarif, zone, photos'),
             onPress: () => router.push('/pro/edit'),
           },
         ]
@@ -55,27 +58,27 @@ export default function ProfileScreen() {
       ? [
           {
             icon: 'shield-checkmark-outline' as const,
-            label: 'Espace administrateur',
-            hint: 'Validation, modération, statistiques',
+            label: t('Espace administrateur'),
+            hint: t('Validation, modération, statistiques'),
             onPress: () => router.push('/admin'),
           },
         ]
       : []),
     {
       icon: 'help-circle-outline' as const,
-      label: 'Aide & à propos',
+      label: t('Aide & à propos'),
       hint: 'FixNow 1.0.0',
       onPress: () =>
         notify(
           'FixNow',
-          'Marketplace locale de services à domicile.\n\nConsultez le README du dépôt pour la documentation complète.',
+          t('Marketplace locale de services à domicile.\n\nConsultez le README du dépôt pour la documentation complète.'),
         ),
     },
   ];
 
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      <Text style={styles.title}>Profil</Text>
+      <Text style={styles.title}>{t('Profil')}</Text>
 
       <Card style={styles.card}>
         <View style={styles.identity}>
@@ -84,7 +87,10 @@ export default function ProfileScreen() {
             <Text style={styles.name}>{user?.name}</Text>
             <Text style={styles.email}>{user?.email}</Text>
             <View style={styles.badges}>
-              <Badge status={user?.role === 'admin' ? 'approved' : 'pending'} label={ROLE_LABEL[user?.role ?? 'client']} />
+              <Badge
+                status={user?.role === 'admin' ? 'approved' : 'pending'}
+                label={t(ROLE_LABEL[user?.role ?? 'client'])}
+              />
               {user?.role === 'pro' && professionalStatus ? (
                 <Badge status={professionalStatus} />
               ) : null}
@@ -96,7 +102,7 @@ export default function ProfileScreen() {
           <Pressable onPress={() => router.push('/pro/edit')} style={styles.notice}>
             <Ionicons name="time-outline" size={17} color="#B45309" />
             <Text style={styles.noticeText}>
-              Votre profil est en attente de validation. Complétez-le pour mettre toutes les chances de votre côté.
+              {t('Votre profil est en attente de validation. Complétez-le pour mettre toutes les chances de votre côté.')}
             </Text>
             <Ionicons name="chevron-forward" size={16} color="#B45309" />
           </Pressable>
@@ -106,11 +112,11 @@ export default function ProfileScreen() {
         <View style={styles.metaRow}>
           <View style={styles.metaItem}>
             <Ionicons name="location-outline" size={15} color={colors.textTertiary} />
-            <Text style={styles.metaText}>{user?.city || 'Ville non renseignée'}</Text>
+            <Text style={styles.metaText}>{user?.city || t('Ville non renseignée')}</Text>
           </View>
           <View style={styles.metaItem}>
             <Ionicons name="call-outline" size={15} color={colors.textTertiary} />
-            <Text style={styles.metaText}>{user?.phone || 'Téléphone non renseigné'}</Text>
+            <Text style={styles.metaText}>{user?.phone || t('Téléphone non renseigné')}</Text>
           </View>
         </View>
       </Card>
@@ -134,9 +140,14 @@ export default function ProfileScreen() {
         ))}
       </Card>
 
+      <Card style={[styles.menu, { marginTop: spacing.lg }]}>
+        <Text style={styles.sectionTitle}>{t('Langue')}</Text>
+        <LanguageSwitcher />
+      </Card>
+
       <Pressable onPress={confirmLogout} style={styles.logout}>
         <Ionicons name="log-out-outline" size={19} color={colors.danger} />
-        <Text style={styles.logoutText}>Se déconnecter</Text>
+        <Text style={styles.logoutText}>{t('Se déconnecter')}</Text>
       </Pressable>
 
       <Text style={styles.version}>FixNow · version 1.0.0</Text>
@@ -192,5 +203,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.xl,
   },
   logoutText: { fontSize: 14, fontWeight: '700', color: colors.danger },
+  sectionTitle: { fontSize: 13, fontWeight: '700', color: colors.text, marginBottom: spacing.md },
   version: { textAlign: 'center', fontSize: 10, color: colors.textTertiary, marginTop: spacing.xl },
 });

@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { ServiceRequest } from '@/lib/types';
 import { colors, radius, shadow, spacing } from '@/lib/theme';
 import { formatRelative, money, statusColors } from '@/lib/format';
+import { useI18n } from '@/lib/i18n';
 import { Avatar } from './ui';
 
 export function RequestCard({
@@ -15,6 +16,7 @@ export function RequestCard({
   viewerRole: 'client' | 'pro' | 'admin';
 }) {
   const router = useRouter();
+  const { t } = useI18n();
   const counterpart = viewerRole === 'pro' ? request.client : request.professional;
   const meta = statusColors(request.status);
 
@@ -27,10 +29,10 @@ export function RequestCard({
         <Avatar uri={counterpart?.avatarUrl} name={counterpart?.name} size={40} />
         <View style={styles.headerText}>
           <Text style={styles.name} numberOfLines={1}>
-            {counterpart?.name ?? 'Utilisateur supprimé'}
+            {counterpart?.name ?? t('Utilisateur supprimé')}
           </Text>
           <Text style={styles.category} numberOfLines={1}>
-            {request.category?.name ?? 'Service'} · {formatRelative(request.createdAt)}
+            {request.category?.name ?? t('Service')} · {formatRelative(request.createdAt)}
           </Text>
         </View>
         <View style={[styles.status, { backgroundColor: meta.bg }]}>

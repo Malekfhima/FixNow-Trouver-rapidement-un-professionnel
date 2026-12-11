@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { api, imageUrl, uploadImage } from '@/lib/api';
+import { useI18n } from '@/lib/i18n';
 import { useAsync } from '@/lib/hooks';
 import { colors, radius, spacing } from '@/lib/theme';
 import { errorMessage, money } from '@/lib/format';
@@ -23,6 +24,7 @@ export default function BookingScreen() {
 }
 
 function BookingContent() {
+  const { t } = useI18n();
   const { proId } = useLocalSearchParams<{ proId: string }>();
   const router = useRouter();
   const goBack = useGoBack('/(tabs)/search');
@@ -47,12 +49,12 @@ function BookingContent() {
   const pickPhoto = async () => {
     setFormError(null);
     if (photos.length >= MAX_PHOTOS) {
-      setFormError(`${MAX_PHOTOS} photos maximum.`);
+      setFormError(t('{max} photos maximum.', { max: MAX_PHOTOS }));
       return;
     }
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      setFormError('Autorisez l’accès aux photos pour joindre des images.');
+      setFormError(t('Autorisez l’accès aux photos pour joindre des images.'));
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -76,14 +78,16 @@ function BookingContent() {
   const submit = async () => {
     setFormError(null);
     if (!pro) return;
-    if (description.trim().length < 10) return setFormError('Décrivez votre besoin (10 caractères minimum).');
-    if (address.trim().length < 5) return setFormError('Renseignez une adresse d’intervention.');
+    if (description.trim().length < 10)
+      return setFormError(t('Décrivez votre besoin (10 caractères minimum).'));
+    if (address.trim().length < 5)
+      return setFormError(t('Renseignez une adresse d’intervention.'));
 
     let scheduledDate: string | undefined;
     if (date.trim()) {
       const parsed = new Date(date.trim());
       if (Number.isNaN(parsed.getTime())) {
-        return setFormError('Date invalide. Utilisez le format AAAA-MM-JJ.');
+        return setFormError(t('Date invalide. Utilisez le format AAAA-MM-JJ.'));
       }
       scheduledDate = parsed.toISOString();
     }
@@ -113,14 +117,14 @@ function BookingContent() {
         <Pressable onPress={goBack} style={styles.back} hitSlop={8}>
           <Ionicons name="arrow-back" size={21} color={colors.text} />
         </Pressable>
-        <Text style={styles.headerTitle}>Nouvelle demande</Text>
+        <Text style={styles.headerTitle}>{t('Nouvelle demande')}</Text>
         <View style={{ width: 38 }} />
       </View>
 
       {loading && !pro ? (
         <Loading />
       ) : error || !pro ? (
-        <ErrorBanner message={error ?? 'Professionnel introuvable.'} />
+        <ErrorBanner message={error ?? t('Professionnel introuvable.')} />
       ) : (
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Card style={styles.proCard}>
@@ -128,7 +132,7 @@ function BookingContent() {
             <View style={{ flex: 1 }}>
               <Text style={styles.proName}>{pro.name}</Text>
               <Text style={styles.proMeta}>
-                {pro.categories.map((category) => category.name).join(' · ') || 'Professionnel'} ·{' '}
+                {pro.categories.map((category) => category.name).join(' · ') || t('Professionnel')} ·{' '}
                 {money(pro.hourlyRate)}/h
               </Text>
             </View>
@@ -136,7 +140,7 @@ function BookingContent() {
 
           <ErrorBanner message={formError} />
 
-          <Text style={styles.label}>Prestation concernée</Text>
+          <Text style={styles.label}>{t('Prestation concernée')}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             {pro.categories.map((category) => (
               <Chip
@@ -148,12 +152,12 @@ function BookingContent() {
             ))}
           </ScrollView>
 
-          <Text style={styles.label}>Description du besoin *</Text>
+          <Text style={styles.label}>{t('Description du besoin *')}</Text>
           <TextInput
             style={styles.textArea}
             multiline
             numberOfLines={5}
-            placeholder="Ex. Fuite sous l’évier, l’eau coule en continu depuis ce matin…"
+            placeholder={t('Ex. Fuite sous l’évier, l’eau coule en continu depuis ce matin…')}
             placeholderTextColor={colors.textTertiary}
             value={description}
             onChangeText={setDescription}
@@ -162,7 +166,7 @@ function BookingContent() {
           <Text style={styles.counter}>{description.length}/2000</Text>
 
           <Input
-            label="Adresse d’intervention *"
+            label={t('Adresse d’intervention *')}
             icon="location-outline"
             placeholder="25 rue Garibaldi, 69003 Lyon"
             value={address}
@@ -170,16 +174,16 @@ function BookingContent() {
           />
 
           <Input
-            label="Date souhaitée (optionnel)"
+            label={t('Date souhaitée (optionnel)')}
             icon="calendar-outline"
-            placeholder="AAAA-MM-JJ"
+            placeholder={t('AAAA-MM-JJ')}
             value={date}
             onChangeText={setDate}
             autoCapitalize="none"
           />
 
           <Input
-            label="Budget indicatif (€, optionnel)"
+            label={t('Budget indicatif (€, optionnel)')}
             icon="cash-outline"
             placeholder="120"
             keyboardType="numeric"
@@ -187,7 +191,9 @@ function BookingContent() {
             onChangeText={setBudget}
           />
 
-          <Text style={styles.label}>Photos ({photos.length}/{MAX_PHOTOS})</Text>
+          <Text style={styles.label}>
+            {t('Photos ({count}/{max})', { count: photos.length, max: MAX_PHOTOS })}
+          </Text>
           <View style={styles.photos}>
             {photos.map((photo) => (
               <View key={photo} style={styles.photoWrapper}>
@@ -208,7 +214,7 @@ function BookingContent() {
                 ) : (
                   <>
                     <Ionicons name="camera-outline" size={22} color={colors.primary} />
-                    <Text style={styles.addPhotoText}>Ajouter</Text>
+                    <Text style={styles.addPhotoText}>{t('Ajouter')}</Text>
                   </>
                 )}
               </Pressable>
@@ -218,12 +224,12 @@ function BookingContent() {
           <View style={styles.info}>
             <Ionicons name="information-circle-outline" size={17} color={colors.primaryDark} />
             <Text style={styles.infoText}>
-              Le professionnel vous répondra avec un devis. Le paiement se fait directement entre vous et le pro.
+              {t('Le professionnel vous répondra avec un devis. Le paiement se fait directement entre vous et le pro.')}
             </Text>
           </View>
 
           <Button
-            title="Envoyer la demande"
+            title={t('Envoyer la demande')}
             icon="send-outline"
             size="lg"
             loading={submitting}

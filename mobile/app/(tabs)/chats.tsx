@@ -4,6 +4,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useI18n } from '@/lib/i18n';
 import { useAsync } from '@/lib/hooks';
 import { getSocket } from '@/lib/socket';
 import { colors, radius, shadow, spacing } from '@/lib/theme';
@@ -13,6 +14,7 @@ import { Avatar, EmptyState, ErrorBanner, Loading } from '@/components/ui';
 
 export default function ChatsScreen() {
   const { user } = useAuth();
+  const { t } = useI18n();
   const router = useRouter();
   const firstFocus = useRef(true);
 
@@ -53,10 +55,14 @@ export default function ChatsScreen() {
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
       <View style={styles.header}>
         <View>
-          <Text style={styles.title}>Messages</Text>
+          <Text style={styles.title}>{t('Messages')}</Text>
           <Text style={styles.subtitle}>
-            {conversations.length} conversation{conversations.length > 1 ? 's' : ''}
-            {totalUnread > 0 ? ` · ${totalUnread} non lu${totalUnread > 1 ? 's' : ''}` : ''}
+            {t(conversations.length > 1 ? '{count} conversations' : '{count} conversation', {
+              count: conversations.length,
+            })}
+            {totalUnread > 0
+              ? ` · ${t(totalUnread > 1 ? '{count} non lus' : '{count} non lu', { count: totalUnread })}`
+              : ''}
           </Text>
         </View>
       </View>
@@ -64,7 +70,7 @@ export default function ChatsScreen() {
       <ErrorBanner message={error} />
 
       {loading && !data ? (
-        <Loading label="Chargement des messages…" />
+        <Loading label={t('Chargement des messages…')} />
       ) : (
         <FlatList
           data={conversations}
@@ -91,7 +97,7 @@ export default function ChatsScreen() {
                   </View>
                   <View style={styles.rowBottom}>
                     <Text style={[styles.preview, unread > 0 && styles.previewUnread]} numberOfLines={1}>
-                      {item.lastMessage || 'Nouvelle conversation'}
+                      {item.lastMessage || t('Nouvelle conversation')}
                     </Text>
                     {unread > 0 ? (
                       <View style={styles.unread}>
@@ -106,9 +112,9 @@ export default function ChatsScreen() {
           ListEmptyComponent={
             <EmptyState
               icon="chatbubbles-outline"
-              title="Pas encore de conversation"
-              message="Contactez un professionnel depuis sa fiche pour démarrer un échange."
-              actionLabel="Parcourir les professionnels"
+                              title={t('Pas encore de conversation')}
+                message={t('Contactez un professionnel depuis sa fiche pour démarrer un échange.')}
+                actionLabel={t('Parcourir les professionnels')}
               onAction={() => router.push('/(tabs)/search')}
             />
           }

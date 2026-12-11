@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '@/lib/api';
+import { useI18n } from '@/lib/i18n';
 import { useAsync } from '@/lib/hooks';
 import { colors, radius, spacing } from '@/lib/theme';
 import { errorMessage } from '@/lib/format';
@@ -28,6 +29,7 @@ export default function ReviewScreen() {
 }
 
 function ReviewContent() {
+  const { t } = useI18n();
   const { requestId } = useLocalSearchParams<{ requestId: string }>();
   const router = useRouter();
   const goBack = useGoBack(`/orders/${String(requestId)}`);
@@ -45,7 +47,7 @@ function ReviewContent() {
   const submit = async () => {
     setFormError(null);
     if (rating === 0) {
-      setFormError('Sélectionnez une note entre 1 et 5 étoiles.');
+      setFormError(t('Sélectionnez une note entre 1 et 5 étoiles.'));
       return;
     }
     setSubmitting(true);
@@ -67,23 +69,23 @@ function ReviewContent() {
         <Pressable onPress={goBack} style={styles.back} hitSlop={8}>
           <Ionicons name="arrow-back" size={21} color={colors.text} />
         </Pressable>
-        <Text style={styles.headerTitle}>Laisser un avis</Text>
+        <Text style={styles.headerTitle}>{t('Laisser un avis')}</Text>
         <View style={{ width: 38 }} />
       </View>
 
       {loading && !data ? (
         <Loading />
       ) : !data ? (
-        <ErrorBanner message={error ?? 'Demande introuvable.'} />
+        <ErrorBanner message={error ?? t('Demande introuvable.')} />
       ) : (
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Card style={styles.proCard}>
             <Avatar uri={pro?.avatarUrl} name={pro?.name} size={58} />
-            <Text style={styles.proName}>{pro?.name ?? 'Professionnel'}</Text>
-            <Text style={styles.proMeta}>{data.request.category?.name ?? 'Prestation'}</Text>
+            <Text style={styles.proName}>{pro?.name ?? t('Professionnel')}</Text>
+            <Text style={styles.proMeta}>{data.request.category?.name ?? t('Prestation')}</Text>
           </Card>
 
-          <Text style={styles.question}>Comment s’est passée la prestation ?</Text>
+          <Text style={styles.question}>{t('Comment s’est passée la prestation ?')}</Text>
           <View style={styles.stars}>
             {[1, 2, 3, 4, 5].map((star) => (
               <Pressable key={star} onPress={() => setRating(star)} hitSlop={6} style={styles.starButton}>
@@ -95,15 +97,17 @@ function ReviewContent() {
               </Pressable>
             ))}
           </View>
-          <Text style={styles.ratingLabel}>{rating > 0 ? LABELS[rating] : 'Touchez une étoile pour noter'}</Text>
+          <Text style={styles.ratingLabel}>
+            {rating > 0 ? t(LABELS[rating]) : t('Touchez une étoile pour noter')}
+          </Text>
 
           <ErrorBanner message={formError} />
 
-          <Text style={styles.label}>Votre commentaire (optionnel)</Text>
+          <Text style={styles.label}>{t('Votre commentaire (optionnel)')}</Text>
           <TextInput
             style={styles.textArea}
             multiline
-            placeholder="Décrivez votre expérience : ponctualité, qualité du travail, communication…"
+            placeholder={t('Décrivez votre expérience : ponctualité, qualité du travail, communication…')}
             placeholderTextColor={colors.textTertiary}
             value={comment}
             onChangeText={setComment}
@@ -111,8 +115,8 @@ function ReviewContent() {
           />
           <Text style={styles.counter}>{comment.length}/1000</Text>
 
-          <Button title="Publier mon avis" icon="send-outline" size="lg" loading={submitting} onPress={submit} />
-          <Text style={styles.legal}>Votre avis sera public et ne pourra plus être modifié.</Text>
+          <Button title={t('Publier mon avis')} icon="send-outline" size="lg" loading={submitting} onPress={submit} />
+          <Text style={styles.legal}>{t('Votre avis sera public et ne pourra plus être modifié.')}</Text>
         </ScrollView>
       )}
     </View>

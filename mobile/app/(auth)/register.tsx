@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import { Link } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/lib/auth';
+import { useI18n } from '@/lib/i18n';
 import { colors, radius, spacing } from '@/lib/theme';
 import { errorMessage } from '@/lib/format';
 import { useGoBack } from '@/lib/navigation';
@@ -10,6 +11,7 @@ import { Button, ErrorBanner, Input } from '@/components/ui';
 
 export default function RegisterScreen() {
   const { register, signingIn } = useAuth();
+  const { t } = useI18n();
   const goBack = useGoBack('/(auth)/login');
   const [role, setRole] = useState<'client' | 'pro'>('client');
   const [name, setName] = useState('');
@@ -21,9 +23,9 @@ export default function RegisterScreen() {
 
   const onSubmit = async () => {
     setError(null);
-    if (name.trim().length < 2) return setError('Le nom doit contenir au moins 2 caractères.');
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError('Adresse e-mail invalide.');
-    if (password.length < 6) return setError('Le mot de passe doit contenir au moins 6 caractères.');
+    if (name.trim().length < 2) return setError(t('Le nom doit contenir au moins 2 caractères.'));
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError(t('Adresse e-mail invalide.'));
+    if (password.length < 6) return setError(t('Le mot de passe doit contenir au moins 6 caractères.'));
 
     try {
       await register({
@@ -46,8 +48,8 @@ export default function RegisterScreen() {
           <Ionicons name="arrow-back" size={22} color={colors.text} />
         </Pressable>
 
-        <Text style={styles.title}>Créer un compte</Text>
-        <Text style={styles.subtitle}>Rejoignez FixNow en quelques secondes.</Text>
+        <Text style={styles.title}>{t('Créer un compte')}</Text>
+        <Text style={styles.subtitle}>{t('Rejoignez FixNow en quelques secondes.')}</Text>
 
         <View style={styles.roleRow}>
           {(
@@ -64,8 +66,10 @@ export default function RegisterScreen() {
                 style={[styles.roleCard, active && styles.roleCardActive]}
               >
                 <Ionicons name={option.icon} size={22} color={active ? colors.primary : colors.textTertiary} />
-                <Text style={[styles.roleLabel, active && styles.roleLabelActive]}>{option.label}</Text>
-                <Text style={styles.roleHint}>{option.hint}</Text>
+                <Text style={[styles.roleLabel, active && styles.roleLabelActive]}>
+                  {t(option.label)}
+                </Text>
+                <Text style={styles.roleHint}>{t(option.hint)}</Text>
               </Pressable>
             );
           })}
@@ -75,16 +79,16 @@ export default function RegisterScreen() {
           <View style={styles.notice}>
             <Ionicons name="information-circle-outline" size={17} color={colors.primaryDark} />
             <Text style={styles.noticeText}>
-              Votre profil professionnel sera créé et devra être validé par un administrateur avant d’être visible.
+              {t('Votre profil professionnel sera créé et devra être validé par un administrateur avant d’être visible.')}
             </Text>
           </View>
         ) : null}
 
         <ErrorBanner message={error} />
 
-        <Input label="Nom complet" icon="person-outline" placeholder="Awa Diallo" value={name} onChangeText={setName} />
+        <Input label={t('Nom complet')} icon="person-outline" placeholder="Awa Diallo" value={name} onChangeText={setName} />
         <Input
-          label="Adresse e-mail"
+          label={t('Adresse e-mail')}
           icon="mail-outline"
           placeholder="vous@exemple.com"
           keyboardType="email-address"
@@ -93,23 +97,23 @@ export default function RegisterScreen() {
           onChangeText={setEmail}
         />
         <Input
-          label="Mot de passe"
+          label={t('Mot de passe')}
           icon="lock-closed-outline"
           placeholder="6 caractères minimum"
           secureTextEntry
           value={password}
           onChangeText={setPassword}
         />
-        <Input label="Téléphone (optionnel)" icon="call-outline" placeholder="+33 6 12 34 56 78" keyboardType="phone-pad" value={phone} onChangeText={setPhone} />
-        <Input label="Ville (optionnel)" icon="location-outline" placeholder="Lyon" value={city} onChangeText={setCity} />
+        <Input label={t('Téléphone (optionnel)')} icon="call-outline" placeholder="+33 6 12 34 56 78" keyboardType="phone-pad" value={phone} onChangeText={setPhone} />
+        <Input label={t('Ville (optionnel)')} icon="location-outline" placeholder="Lyon" value={city} onChangeText={setCity} />
 
-        <Button title="Créer mon compte" onPress={onSubmit} loading={signingIn} size="lg" />
+        <Button title={t('Créer mon compte')} onPress={onSubmit} loading={signingIn} size="lg" />
 
         <View style={styles.footer}>
-          <Text style={styles.footerText}>Déjà inscrit ? </Text>
+          <Text style={styles.footerText}>{t('Déjà inscrit ? ')}</Text>
           <Link href="/(auth)/login" asChild>
             <Pressable hitSlop={6}>
-              <Text style={styles.footerLink}>Se connecter</Text>
+              <Text style={styles.footerLink}>{t('Se connecter')}</Text>
             </Pressable>
           </Link>
         </View>

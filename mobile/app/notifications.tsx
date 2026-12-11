@@ -3,6 +3,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '@/lib/api';
+import { useI18n } from '@/lib/i18n';
 import { useAsync } from '@/lib/hooks';
 import { colors, radius, spacing } from '@/lib/theme';
 import { formatRelative } from '@/lib/format';
@@ -35,6 +36,7 @@ export default function NotificationsScreen() {
 }
 
 function NotificationsContent() {
+  const { t } = useI18n();
   const router = useRouter();
   const goBack = useGoBack('/(tabs)');
   const { data, loading, refreshing, error, refresh } = useAsync<{
@@ -81,12 +83,16 @@ function NotificationsContent() {
           <Ionicons name="arrow-back" size={21} color={colors.text} />
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={styles.title}>Notifications</Text>
+          <Text style={styles.title}>{t('Notifications')}</Text>
           <Text style={styles.subtitle}>
-            {unread > 0 ? `${unread} non lue${unread > 1 ? 's' : ''}` : 'Tout est à jour'}
+            {unread > 0
+              ? t(unread > 1 ? '{count} non lues' : '{count} non lue', { count: unread })
+              : t('Tout est à jour')}
           </Text>
         </View>
-        {unread > 0 ? <Button title="Tout lire" size="sm" variant="ghost" fullWidth={false} onPress={markAll} /> : null}
+        {unread > 0 ? (
+          <Button title={t('Tout lire')} size="sm" variant="ghost" fullWidth={false} onPress={markAll} />
+        ) : null}
       </View>
 
       <ErrorBanner message={error} />
@@ -104,8 +110,8 @@ function NotificationsContent() {
           ListEmptyComponent={
             <EmptyState
               icon="notifications-off-outline"
-              title="Aucune notification"
-              message="Vous serez averti ici des demandes, devis, messages et avis."
+              title={t('Aucune notification')}
+              message={t('Vous serez averti ici des demandes, devis, messages et avis.')}
             />
           }
           renderItem={({ item }) => (

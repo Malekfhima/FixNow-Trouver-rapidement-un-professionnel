@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useI18n } from '@/lib/i18n';
 import { useAsync } from '@/lib/hooks';
 import { colors, radius, shadow, spacing } from '@/lib/theme';
 import type { Category, Paginated, Professional } from '@/lib/types';
@@ -18,6 +19,7 @@ type HomeData = {
 
 export default function HomeScreen() {
   const { user } = useAuth();
+  const { t } = useI18n();
   const router = useRouter();
 
   const { data, loading, error, refresh, refreshing } = useAsync<HomeData>(async () => {
@@ -46,7 +48,7 @@ export default function HomeScreen() {
         <Pressable onPress={() => router.push('/(tabs)/profile')} style={styles.userBlock}>
           <Avatar uri={user?.avatarUrl} name={user?.name} size={44} />
           <View>
-            <Text style={styles.hello}>Bonjour 👋</Text>
+            <Text style={styles.hello}>{t('Bonjour 👋')}</Text>
             <Text style={styles.name}>{firstName}</Text>
           </View>
         </Pressable>
@@ -55,7 +57,7 @@ export default function HomeScreen() {
 
       <Pressable onPress={() => router.push('/(tabs)/search')} style={styles.search}>
         <Ionicons name="search" size={19} color={colors.textTertiary} />
-        <Text style={styles.searchText}>Plombier, électricien, ménage…</Text>
+        <Text style={styles.searchText}>{t('Plombier, électricien, ménage…')}</Text>
         <View style={styles.filterDot}>
           <Ionicons name="options-outline" size={16} color={colors.primary} />
         </View>
@@ -63,12 +65,12 @@ export default function HomeScreen() {
 
       <View style={styles.banner}>
         <View style={styles.bannerBody}>
-          <Text style={styles.bannerTitle}>Un souci à la maison ?</Text>
+          <Text style={styles.bannerTitle}>{t('Un souci à la maison ?')}</Text>
           <Text style={styles.bannerText}>
-            Des professionnels vérifiés, un devis clair, un suivi jusqu’à la fin des travaux.
+            {t('Des professionnels vérifiés, un devis clair, un suivi jusqu’à la fin des travaux.')}
           </Text>
           <Pressable onPress={() => router.push('/(tabs)/search')} style={styles.bannerButton}>
-            <Text style={styles.bannerButtonText}>Trouver un pro</Text>
+            <Text style={styles.bannerButtonText}>{t('Trouver un pro')}</Text>
             <Ionicons name="arrow-forward" size={14} color={colors.primary} />
           </Pressable>
         </View>
@@ -79,7 +81,7 @@ export default function HomeScreen() {
 
       <ErrorBanner message={error} />
 
-      <SectionHeader title="Catégories" actionLabel="Tout voir" onAction={() => router.push('/(tabs)/search')} />
+      <SectionHeader title={t('Catégories')} actionLabel={t('Tout voir')} onAction={() => router.push('/(tabs)/search')} />
       {loading && !data ? (
         <Loading />
       ) : (
@@ -102,8 +104,8 @@ export default function HomeScreen() {
       )}
 
       <SectionHeader
-        title="Les mieux notés"
-        actionLabel="Voir plus"
+        title={t('Les mieux notés')}
+        actionLabel={t('Voir plus')}
         onAction={() => router.push('/(tabs)/search')}
       />
       {loading && !data ? (
@@ -116,7 +118,7 @@ export default function HomeScreen() {
         </ScrollView>
       )}
 
-      <SectionHeader title="Comment ça marche ?" />
+      <SectionHeader title={t('Comment ça marche ?')} />
       <Card style={styles.stepsCard}>
         {[
           { icon: 'search-outline', title: 'Recherchez', text: 'Filtrez par métier, ville, note et tarif.' },
@@ -128,14 +130,14 @@ export default function HomeScreen() {
               <Ionicons name={step.icon as never} size={19} color={colors.primary} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.stepTitle}>{step.title}</Text>
-              <Text style={styles.stepText}>{step.text}</Text>
+              <Text style={styles.stepTitle}>{t(step.title)}</Text>
+              <Text style={styles.stepText}>{t(step.text)}</Text>
             </View>
           </View>
         ))}
       </Card>
 
-      {refreshing ? <Loading label="Actualisation…" /> : null}
+      {refreshing ? <Loading label={t('Actualisation…')} /> : null}
       <View style={{ height: spacing.xxxl }} />
     </ScrollView>
   );

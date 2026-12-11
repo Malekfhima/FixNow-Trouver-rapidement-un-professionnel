@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { api, imageUrl, uploadImage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useI18n } from '@/lib/i18n';
 import { useAsync } from '@/lib/hooks';
 import { getSocket } from '@/lib/socket';
 import { colors, radius, spacing } from '@/lib/theme';
@@ -34,6 +35,7 @@ export default function ChatScreen() {
 }
 
 function ChatContent() {
+  const { t } = useI18n();
   const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
   const goBack = useGoBack('/(tabs)/chats');
   const { user } = useAuth();
@@ -103,7 +105,7 @@ function ChatContent() {
     setSendError(null);
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      setSendError('Autorisez l’accès aux photos pour envoyer une image.');
+      setSendError(t('Autorisez l’accès aux photos pour envoyer une image.'));
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
@@ -121,7 +123,7 @@ function ChatContent() {
 
   const chat = data?.chat;
   const other = chat ? (chat.client?.id === user?.id ? chat.professional : chat.client) : null;
-  const title = other?.name ?? name ?? 'Conversation';
+  const title = other?.name ?? name ?? t('Conversation');
   const inverted = [...messages].reverse();
 
   const renderMessage = useCallback(
@@ -162,12 +164,14 @@ function ChatContent() {
           <Text style={styles.title} numberOfLines={1}>
             {title}
           </Text>
-          <Text style={styles.subtitle}>{other?.role === 'pro' ? 'Professionnel' : 'Client'}</Text>
+          <Text style={styles.subtitle}>
+            {other?.role === 'pro' ? t('Professionnel') : t('Client')}
+          </Text>
         </View>
       </View>
 
       {loading && messages.length === 0 ? (
-        <Loading label="Chargement de la conversation…" />
+        <Loading label={t('Chargement de la conversation…')} />
       ) : (
         <FlatList
           ref={listRef}
@@ -181,8 +185,8 @@ function ChatContent() {
             <View style={{ transform: [{ scaleY: -1 }] }}>
               <EmptyState
                 icon="chatbubbles-outline"
-                title="Démarrez la conversation"
-                message="Présentez votre besoin ou posez vos questions au professionnel."
+                title={t('Démarrez la conversation')}
+                message={t('Présentez votre besoin ou posez vos questions au professionnel.')}
               />
             </View>
           }
@@ -201,7 +205,7 @@ function ChatContent() {
           </Pressable>
           <TextInput
             style={styles.composerInput}
-            placeholder="Votre message…"
+            placeholder={t('Votre message…')}
             placeholderTextColor={colors.textTertiary}
             value={text}
             onChangeText={setText}

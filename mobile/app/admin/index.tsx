@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useI18n } from '@/lib/i18n';
 import { confirmAction } from '@/lib/dialogs';
 import { useAsync } from '@/lib/hooks';
 import { colors, radius, spacing } from '@/lib/theme';
@@ -23,6 +24,7 @@ export default function AdminScreen() {
 
 function AdminContent() {
   const { user } = useAuth();
+  const { t } = useI18n();
   const router = useRouter();
   const goBack = useGoBack('/(tabs)/profile');
   const [acting, setActing] = useState<string | null>(null);
@@ -46,9 +48,9 @@ function AdminContent() {
       <View style={styles.root}>
         <EmptyState
           icon="lock-closed-outline"
-          title="Accès réservé"
-          message="Cet espace est réservé aux administrateurs."
-          actionLabel="Retour"
+          title={t('Accès réservé')}
+          message={t('Cet espace est réservé aux administrateurs.')}
+          actionLabel={t('Retour')}
           onAction={goBack}
         />
       </View>
@@ -70,9 +72,11 @@ function AdminContent() {
 
   const setProStatus = (pro: Professional, status: 'approved' | 'rejected') =>
     confirmAction(
-      status === 'approved' ? 'Valider ce professionnel ?' : 'Refuser ce professionnel ?',
-      `${pro.name} sera ${status === 'approved' ? 'visible par les clients' : 'averti du refus'}.`,
-      'Confirmer',
+      status === 'approved' ? t('Valider ce professionnel ?') : t('Refuser ce professionnel ?'),
+      status === 'approved'
+        ? t('{name} sera visible par les clients.', { name: pro.name })
+        : t('{name} sera averti du refus.', { name: pro.name }),
+      t('Confirmer'),
       () =>
         void act(`${pro.id}-${status}`, () =>
           api.patch(`/admin/professionals/${pro.id}/status`, { status }),
@@ -82,12 +86,12 @@ function AdminContent() {
 
   const stats = data?.stats;
   const cards = [
-    { label: 'Utilisateurs', value: stats?.users ?? 0, icon: 'people-outline', color: colors.primary },
-    { label: 'Pros validés', value: stats?.approvedProfessionals ?? 0, icon: 'construct-outline', color: colors.success },
-    { label: 'En attente', value: stats?.pendingProfessionals ?? 0, icon: 'time-outline', color: colors.warning },
-    { label: 'Demandes', value: stats?.requests ?? 0, icon: 'receipt-outline', color: colors.info },
-    { label: 'Avis', value: stats?.reviews ?? 0, icon: 'star-outline', color: colors.accent },
-    { label: 'Signalements', value: stats?.openReports ?? 0, icon: 'flag-outline', color: colors.danger },
+    { label: t('Utilisateurs'), value: stats?.users ?? 0, icon: 'people-outline', color: colors.primary },
+    { label: t('Pros validés'), value: stats?.approvedProfessionals ?? 0, icon: 'construct-outline', color: colors.success },
+    { label: t('En attente'), value: stats?.pendingProfessionals ?? 0, icon: 'time-outline', color: colors.warning },
+    { label: t('Demandes'), value: stats?.requests ?? 0, icon: 'receipt-outline', color: colors.info },
+    { label: t('Avis'), value: stats?.reviews ?? 0, icon: 'star-outline', color: colors.accent },
+    { label: t('Signalements'), value: stats?.openReports ?? 0, icon: 'flag-outline', color: colors.danger },
   ];
 
   return (
@@ -97,8 +101,8 @@ function AdminContent() {
           <Ionicons name="arrow-back" size={21} color={colors.text} />
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={styles.title}>Administration</Text>
-          <Text style={styles.subtitle}>Validation des pros et modération</Text>
+          <Text style={styles.title}>{t('Administration')}</Text>
+          <Text style={styles.subtitle}>{t('Validation des pros et modération')}</Text>
         </View>
         <Pressable onPress={refresh} style={styles.back} hitSlop={8}>
           {refreshing ? <ActivityIndicator size="small" color={colors.primary} /> : <Ionicons name="refresh" size={19} color={colors.text} />}
@@ -106,7 +110,7 @@ function AdminContent() {
       </View>
 
       {loading && !data ? (
-        <Loading label="Chargement du tableau de bord…" />
+        <Loading label={t('Chargement du tableau de bord…')} />
       ) : (
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <ErrorBanner message={actionError ?? error} />
@@ -123,9 +127,15 @@ function AdminContent() {
             ))}
           </View>
 
-          <SectionHeader title={`Pros à valider (${data?.pendingPros.length ?? 0})`} />
+          <SectionHeader
+            title={t('Pros à valider ({count})', { count: data?.pendingPros.length ?? 0 })}
+          />
           {data?.pendingPros.length === 0 ? (
-            <EmptyState icon="checkmark-done-outline" title="Aucun profil en attente" message="Tous les professionnels ont été traités." />
+            <EmptyState
+              icon="checkmark-done-outline"
+              title={t('Aucun profil en attente')}
+              message={t('Tous les professionnels ont été traités.')}
+            />
           ) : (
             data?.pendingPros.map((pro) => (
               <Card key={pro.id} style={styles.proCard}>
@@ -134,15 +144,18 @@ function AdminContent() {
                   <Pressable style={{ flex: 1 }} onPress={() => router.push(`/pro/${pro.id}`)}>
                     <Text style={styles.proName}>{pro.name}</Text>
                     <Text style={styles.proMeta}>
-                      {pro.city || 'Ville non renseignée'} · {pro.categories.map((c) => c.name).join(', ') || 'Aucun métier'}
+                      {pro.city || t('Ville non renseignée')} ·{' '}
+                      {pro.categories.map((c) => c.name).join(', ') || t('Aucun métier')}
                     </Text>
-                    <Text style={styles.proDate}>Inscrit {formatRelative(pro.createdAt)}</Text>
+                    <Text style={styles.proDate}>
+                      {t('Inscrit {when}', { when: formatRelative(pro.createdAt) })}
+                    </Text>
                   </Pressable>
                 </View>
                 {pro.bio ? <Text style={styles.proBio} numberOfLines={2}>{pro.bio}</Text> : null}
                 <View style={styles.proActions}>
                   <Button
-                    title="Valider"
+                    title={t('Valider')}
                     icon="checkmark"
                     variant="success"
                     size="sm"
@@ -151,7 +164,7 @@ function AdminContent() {
                     style={{ flex: 1 }}
                   />
                   <Button
-                    title="Refuser"
+                    title={t('Refuser')}
                     icon="close"
                     variant="danger"
                     size="sm"
@@ -159,15 +172,21 @@ function AdminContent() {
                     onPress={() => setProStatus(pro, 'rejected')}
                     style={{ flex: 1 }}
                   />
-                  <Button title="Voir" variant="outline" size="sm" onPress={() => router.push(`/pro/${pro.id}`)} style={{ flex: 1 }} />
+                  <Button title={t('Voir')} variant="outline" size="sm" onPress={() => router.push(`/pro/${pro.id}`)} style={{ flex: 1 }} />
                 </View>
               </Card>
             ))
           )}
 
-          <SectionHeader title={`Signalements ouverts (${data?.reports.length ?? 0})`} />
+          <SectionHeader
+            title={t('Signalements ouverts ({count})', { count: data?.reports.length ?? 0 })}
+          />
           {data?.reports.length === 0 ? (
-            <EmptyState icon="shield-checkmark-outline" title="Aucun signalement" message="La modération est à jour." />
+            <EmptyState
+              icon="shield-checkmark-outline"
+              title={t('Aucun signalement')}
+              message={t('La modération est à jour.')}
+            />
           ) : (
             data?.reports.map((report) => (
               <Card key={report.id} style={styles.reportCard}>
@@ -180,11 +199,12 @@ function AdminContent() {
                 </View>
                 <Text style={styles.reportReason}>{report.reason}</Text>
                 <Text style={styles.reportMeta}>
-                  Par {report.reporter?.name ?? 'inconnu'} · {formatRelative(report.createdAt)}
+                  {t('Par {name}', { name: report.reporter?.name ?? t('inconnu') })} ·{' '}
+                  {formatRelative(report.createdAt)}
                 </Text>
                 <View style={styles.reportActions}>
                   <Button
-                    title="Résoudre"
+                    title={t('Résoudre')}
                     size="sm"
                     variant="success"
                     loading={acting === `${report.id}-resolved`}
@@ -192,7 +212,7 @@ function AdminContent() {
                     style={{ flex: 1 }}
                   />
                   <Button
-                    title="Ignorer"
+                    title={t('Ignorer')}
                     size="sm"
                     variant="outline"
                     loading={acting === `${report.id}-dismissed`}

@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { api, imageUrl, uploadImage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useI18n } from '@/lib/i18n';
 import { notify } from '@/lib/dialogs';
 import { useAsync } from '@/lib/hooks';
 import { colors, radius, spacing } from '@/lib/theme';
@@ -34,6 +35,7 @@ export default function EditProProfileScreen() {
 
 function EditProProfileContent() {
   const { user, refresh } = useAuth();
+  const { t } = useI18n();
   const router = useRouter();
   const goBack = useGoBack('/(tabs)/profile');
 
@@ -84,7 +86,7 @@ function EditProProfileContent() {
   const addPhoto = async () => {
     setFormError(null);
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) return setFormError('Autorisez l’accès aux photos.');
+    if (!permission.granted) return setFormError(t('Autorisez l’accès aux photos.'));
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
     if (result.canceled || !result.assets[0]) return;
     setUploading(true);
@@ -100,9 +102,10 @@ function EditProProfileContent() {
 
   const save = async () => {
     setFormError(null);
-    if (bio.trim().length < 20) return setFormError('Présentez votre activité en 20 caractères minimum.');
-    if (categories.length === 0) return setFormError('Sélectionnez au moins un métier.');
-    if (!city.trim()) return setFormError('Renseignez votre ville d’intervention.');
+    if (bio.trim().length < 20)
+      return setFormError(t('Présentez votre activité en 20 caractères minimum.'));
+    if (categories.length === 0) return setFormError(t('Sélectionnez au moins un métier.'));
+    if (!city.trim()) return setFormError(t('Renseignez votre ville d’intervention.'));
 
     setSaving(true);
     try {
@@ -117,7 +120,7 @@ function EditProProfileContent() {
         gallery,
       });
       await refresh();
-      notify('Profil enregistré', 'Vos informations professionnelles sont à jour.');
+      notify(t('Profil enregistré'), t('Vos informations professionnelles sont à jour.'));
       router.replace('/(tabs)/profile');
     } catch (err) {
       setFormError(errorMessage(err));
@@ -134,7 +137,7 @@ function EditProProfileContent() {
         <Pressable onPress={goBack} style={styles.back} hitSlop={8}>
           <Ionicons name="arrow-back" size={21} color={colors.text} />
         </Pressable>
-        <Text style={styles.headerTitle}>Profil professionnel</Text>
+        <Text style={styles.headerTitle}>{t('Profil professionnel')}</Text>
         <View style={{ width: 38 }} />
       </View>
 
@@ -144,17 +147,17 @@ function EditProProfileContent() {
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.titleRow}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.title}>Mon activité</Text>
-              <Text style={styles.subtitle}>Ces informations sont visibles par les clients.</Text>
+              <Text style={styles.title}>{t('Mon activité')}</Text>
+              <Text style={styles.subtitle}>{t('Ces informations sont visibles par les clients.')}</Text>
             </View>
-            {pro ? <Badge status={pro.status} /> : <Badge status="pending" label="À créer" />}
+            {pro ? <Badge status={pro.status} /> : <Badge status="pending" label={t('À créer')} />}
           </View>
 
           {pro?.status === 'pending' ? (
             <View style={styles.notice}>
               <Ionicons name="time-outline" size={17} color="#B45309" />
               <Text style={styles.noticeText}>
-                Profil en attente de validation : complétez-le puis attendez l’approbation d’un administrateur.
+                {t('Profil en attente de validation : complétez-le puis attendez l’approbation d’un administrateur.')}
               </Text>
             </View>
           ) : null}
@@ -162,7 +165,7 @@ function EditProProfileContent() {
             <View style={[styles.notice, { backgroundColor: colors.dangerSoft }]}>
               <Ionicons name="close-circle-outline" size={17} color={colors.danger} />
               <Text style={[styles.noticeText, { color: '#B91C1C' }]}>
-                Profil refusé : améliorez votre présentation et vos informations, puis contactez le support.
+                {t('Profil refusé : améliorez votre présentation et vos informations, puis contactez le support.')}
               </Text>
             </View>
           ) : null}
@@ -171,17 +174,19 @@ function EditProProfileContent() {
             <View style={styles.stats}>
               <View style={styles.stat}>
                 <Text style={styles.statValue}>{pro.ratingAvg.toFixed(1)}</Text>
-                <Text style={styles.statLabel}>note moyenne</Text>
+                <Text style={styles.statLabel}>{t('note moyenne')}</Text>
               </View>
               <View style={styles.statDivider} />
               <View style={styles.stat}>
                 <Text style={styles.statValue}>{pro.reviewCount}</Text>
-                <Text style={styles.statLabel}>avis reçus</Text>
+                <Text style={styles.statLabel}>{t('avis reçus')}</Text>
               </View>
               <View style={styles.statDivider} />
               <View style={styles.stat}>
-                <Text style={styles.statValue}>{pro.status === 'approved' ? 'Visible' : 'Masqué'}</Text>
-                <Text style={styles.statLabel}>visibilité</Text>
+                <Text style={styles.statValue}>
+                  {pro.status === 'approved' ? t('Visible') : t('Masqué')}
+                </Text>
+                <Text style={styles.statLabel}>{t('visibilité')}</Text>
               </View>
             </View>
           ) : null}
@@ -189,11 +194,11 @@ function EditProProfileContent() {
           <ErrorBanner message={formError ?? error} />
 
           <Card style={styles.card}>
-            <Text style={styles.sectionTitle}>Présentation</Text>
+            <Text style={styles.sectionTitle}>{t('Présentation')}</Text>
             <TextInput
               style={styles.textArea}
               multiline
-              placeholder="Décrivez votre métier, votre expérience et vos garanties…"
+              placeholder={t('Décrivez votre métier, votre expérience et vos garanties…')}
               placeholderTextColor={colors.textTertiary}
               value={bio}
               onChangeText={setBio}
@@ -204,7 +209,7 @@ function EditProProfileContent() {
             <View style={styles.row}>
               <View style={{ flex: 1 }}>
                 <Input
-                  label="Tarif horaire (€)"
+                  label={t('Tarif horaire (€)')}
                   icon="cash-outline"
                   keyboardType="numeric"
                   placeholder="45"
@@ -214,7 +219,7 @@ function EditProProfileContent() {
               </View>
               <View style={{ flex: 1 }}>
                 <Input
-                  label="Expérience (années)"
+                  label={t('Expérience (années)')}
                   icon="ribbon-outline"
                   keyboardType="numeric"
                   placeholder="10"
@@ -224,12 +229,12 @@ function EditProProfileContent() {
               </View>
             </View>
 
-            <Input label="Ville d’intervention" icon="location-outline" placeholder="Lyon" value={city} onChangeText={setCity} />
-            <Input label="Adresse (optionnel)" icon="map-outline" placeholder="12 rue de la République" value={address} onChangeText={setAddress} />
+            <Input label={t('Ville d’intervention')} icon="location-outline" placeholder="Lyon" value={city} onChangeText={setCity} />
+            <Input label={t('Adresse (optionnel)')} icon="map-outline" placeholder="12 rue de la République" value={address} onChangeText={setAddress} />
           </Card>
 
           <Card style={[styles.card, { marginTop: spacing.lg }]}>
-            <Text style={styles.sectionTitle}>Métiers</Text>
+            <Text style={styles.sectionTitle}>{t('Métiers')}</Text>
             <View style={styles.chips}>
               {(data?.categories ?? []).map((category) => (
                 <Chip
@@ -243,12 +248,12 @@ function EditProProfileContent() {
           </Card>
 
           <Card style={[styles.card, { marginTop: spacing.lg }]}>
-            <Text style={styles.sectionTitle}>Disponibilités</Text>
+            <Text style={styles.sectionTitle}>{t('Disponibilités')}</Text>
             <View style={styles.chips}>
               {WEEK_DAYS.map((day) => (
                 <Chip
                   key={day}
-                  label={DAY_LABELS[day]}
+                  label={t(DAY_LABELS[day])}
                   active={availability.includes(day)}
                   onPress={() => toggle(day, availability, setAvailability)}
                 />
@@ -257,7 +262,9 @@ function EditProProfileContent() {
           </Card>
 
           <Card style={[styles.card, { marginTop: spacing.lg }]}>
-            <Text style={styles.sectionTitle}>Photos de réalisations ({gallery.length}/20)</Text>
+            <Text style={styles.sectionTitle}>
+              {t('Photos de réalisations ({count}/{max})', { count: gallery.length, max: 20 })}
+            </Text>
             <View style={styles.gallery}>
               {gallery.map((photo) => (
                 <View key={photo} style={styles.photoWrapper}>
@@ -278,7 +285,7 @@ function EditProProfileContent() {
                   ) : (
                     <>
                       <Ionicons name="camera-outline" size={22} color={colors.primary} />
-                      <Text style={styles.addPhotoText}>Ajouter</Text>
+                      <Text style={styles.addPhotoText}>{t('Ajouter')}</Text>
                     </>
                   )}
                 </Pressable>
@@ -286,7 +293,7 @@ function EditProProfileContent() {
             </View>
           </Card>
 
-          <Button title="Enregistrer mon profil" icon="checkmark" size="lg" loading={saving} onPress={save} style={{ marginTop: spacing.xl }} />
+          <Button title={t('Enregistrer mon profil')} icon="checkmark" size="lg" loading={saving} onPress={save} style={{ marginTop: spacing.xl }} />
           <View style={{ height: spacing.xxxl }} />
         </ScrollView>
       )}

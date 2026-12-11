@@ -4,9 +4,11 @@ import { Link } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/lib/auth';
+import { useI18n } from '@/lib/i18n';
 import { colors, radius, shadow, spacing } from '@/lib/theme';
 import { errorMessage } from '@/lib/format';
 import { Button, ErrorBanner, Input } from '@/components/ui';
+import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 
 const DEMO_ACCOUNTS = [
   { label: 'Client', email: 'client@fixnow.app', password: 'Client123!' },
@@ -16,6 +18,7 @@ const DEMO_ACCOUNTS = [
 
 export default function LoginScreen() {
   const { login, signingIn } = useAuth();
+  const { t } = useI18n();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [secure, setSecure] = useState(true);
@@ -24,7 +27,7 @@ export default function LoginScreen() {
   const onSubmit = async () => {
     setError(null);
     if (!email.trim() || !password) {
-      setError('Renseignez votre e-mail et votre mot de passe.');
+      setError(t('Renseignez votre e-mail et votre mot de passe.'));
       return;
     }
     try {
@@ -45,17 +48,19 @@ export default function LoginScreen() {
             <Ionicons name="construct" size={28} color={colors.primary} />
           </View>
           <Text style={styles.brand}>FixNow</Text>
-          <Text style={styles.tagline}>Trouvez un professionnel de confiance, près de chez vous.</Text>
+          <Text style={styles.tagline}>
+            {t('Trouvez un professionnel de confiance, près de chez vous.')}
+          </Text>
         </LinearGradient>
 
         <View style={styles.sheet}>
-          <Text style={styles.title}>Connexion</Text>
-          <Text style={styles.subtitle}>Bon retour parmi nous 👋</Text>
+          <Text style={styles.title}>{t('Connexion')}</Text>
+          <Text style={styles.subtitle}>{t('Bon retour parmi nous 👋')}</Text>
 
           <ErrorBanner message={error} />
 
           <Input
-            label="Adresse e-mail"
+            label={t('Adresse e-mail')}
             icon="mail-outline"
             placeholder="vous@exemple.com"
             keyboardType="email-address"
@@ -65,7 +70,7 @@ export default function LoginScreen() {
             onChangeText={setEmail}
           />
           <Input
-            label="Mot de passe"
+            label={t('Mot de passe')}
             icon="lock-closed-outline"
             placeholder="••••••••"
             secureTextEntry={secure}
@@ -78,18 +83,18 @@ export default function LoginScreen() {
             }
           />
 
-          <Button title="Se connecter" onPress={onSubmit} loading={signingIn} size="lg" style={{ marginTop: spacing.sm }} />
+          <Button title={t('Se connecter')} onPress={onSubmit} loading={signingIn} size="lg" style={{ marginTop: spacing.sm }} />
 
           <View style={styles.footer}>
-            <Text style={styles.footerText}>Pas encore de compte ? </Text>
+            <Text style={styles.footerText}>{t('Pas encore de compte ? ')}</Text>
             <Link href="/(auth)/register" asChild>
               <Pressable hitSlop={6}>
-                <Text style={styles.footerLink}>Créer un compte</Text>
+                <Text style={styles.footerLink}>{t('Créer un compte')}</Text>
               </Pressable>
             </Link>
           </View>
 
-          <Text style={styles.demoTitle}>Comptes de démonstration</Text>
+          <Text style={styles.demoTitle}>{t('Comptes de démonstration')}</Text>
           <View style={styles.demoRow}>
             {DEMO_ACCOUNTS.map((account) => (
               <Pressable
@@ -102,9 +107,13 @@ export default function LoginScreen() {
                 style={styles.demoChip}
               >
                 <Ionicons name="person-circle-outline" size={15} color={colors.primary} />
-                <Text style={styles.demoText}>{account.label}</Text>
+                <Text style={styles.demoText}>{t(account.label)}</Text>
               </Pressable>
             ))}
+          </View>
+
+          <View style={styles.language}>
+            <LanguageSwitcher align="center" />
           </View>
         </View>
       </ScrollView>
@@ -167,4 +176,5 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   demoText: { fontSize: 12, fontWeight: '600', color: colors.primary },
+  language: { marginTop: spacing.xxl, paddingTop: spacing.lg, borderTopWidth: 1, borderTopColor: colors.borderLight },
 });

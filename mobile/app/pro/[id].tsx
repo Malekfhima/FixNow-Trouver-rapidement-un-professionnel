@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api, imageUrl } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useI18n } from '@/lib/i18n';
 import { useAsync } from '@/lib/hooks';
 import { colors, radius, shadow, spacing } from '@/lib/theme';
 import { availabilityLabel, errorMessage, formatDate, money } from '@/lib/format';
@@ -21,6 +22,7 @@ export default function ProfessionalScreen() {
 }
 
 function ProfessionalContent() {
+  const { t } = useI18n();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const goBack = useGoBack('/(tabs)/search');
@@ -52,7 +54,7 @@ function ProfessionalContent() {
   if (loading && !data) {
     return (
       <View style={styles.loadingRoot}>
-        <Loading label="Chargement du profil…" />
+        <Loading label={t('Chargement du profil…')} />
       </View>
     );
   }
@@ -62,9 +64,9 @@ function ProfessionalContent() {
       <View style={styles.loadingRoot}>
         <EmptyState
           icon="alert-circle-outline"
-          title="Profil indisponible"
-          message={error ?? 'Ce professionnel n’existe pas ou n’est plus visible.'}
-          actionLabel="Retour"
+          title={t('Profil indisponible')}
+          message={error ?? t('Ce professionnel n’existe pas ou n’est plus visible.')}
+          actionLabel={t('Retour')}
           onAction={goBack}
         />
       </View>
@@ -94,31 +96,33 @@ function ProfessionalContent() {
           <Avatar uri={pro.avatarUrl} name={pro.name} size={84} />
           <Text style={styles.name}>{pro.name}</Text>
           <Text style={styles.trade}>
-            {pro.categories.map((category) => category.name).join(' · ') || 'Professionnel'}
+            {pro.categories.map((category) => category.name).join(' · ') || t('Professionnel')}
           </Text>
           <Stars rating={pro.ratingAvg} count={pro.ratingCount} size={15} />
 
           <View style={styles.statsRow}>
             <View style={styles.stat}>
               <Text style={styles.statValue}>{money(pro.hourlyRate)}</Text>
-              <Text style={styles.statLabel}>par heure</Text>
+              <Text style={styles.statLabel}>{t('par heure')}</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.stat}>
               <Text style={styles.statValue}>{pro.experienceYears || '—'}</Text>
-              <Text style={styles.statLabel}>ans d’expérience</Text>
+              <Text style={styles.statLabel}>{t('ans d’expérience')}</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.stat}>
               <Text style={styles.statValue}>{pro.reviewCount}</Text>
-              <Text style={styles.statLabel}>avis</Text>
+              <Text style={styles.statLabel}>{t('avis')}</Text>
             </View>
           </View>
 
           {pro.status !== 'approved' ? (
             <View style={styles.pending}>
               <Ionicons name="time-outline" size={15} color="#B45309" />
-              <Text style={styles.pendingText}>Profil en attente de validation — visible uniquement par vous.</Text>
+              <Text style={styles.pendingText}>
+                {t('Profil en attente de validation — visible uniquement par vous.')}
+              </Text>
             </View>
           ) : null}
         </View>
@@ -128,7 +132,7 @@ function ProfessionalContent() {
         {!isOwnProfile ? (
           <View style={styles.actions}>
             <Button
-              title="Demander un devis"
+              title={t('Demander un devis')}
               icon="document-text-outline"
               onPress={() => router.push({ pathname: '/booking/[proId]', params: { proId: pro.id } })}
               style={{ flex: 1 }}
@@ -143,7 +147,7 @@ function ProfessionalContent() {
           </View>
         ) : (
           <Button
-            title="Modifier mon profil professionnel"
+            title={t('Modifier mon profil professionnel')}
             icon="create-outline"
             variant="outline"
             onPress={() => router.push('/pro/edit')}
@@ -151,20 +155,25 @@ function ProfessionalContent() {
         )}
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Présentation</Text>
-          <Text style={styles.bio}>{pro.bio || 'Ce professionnel n’a pas encore renseigné de présentation.'}</Text>
+          <Text style={styles.sectionTitle}>{t('Présentation')}</Text>
+          <Text style={styles.bio}>
+            {pro.bio || t('Ce professionnel n’a pas encore renseigné de présentation.')}
+          </Text>
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Informations</Text>
-          <InfoLine icon="location-outline" text={`${pro.address ? `${pro.address}, ` : ''}${pro.city || 'Ville non renseignée'}`} />
-          <InfoLine icon="calendar-outline" text={`Disponible : ${availabilityLabel(pro.availability)}`} />
+          <Text style={styles.sectionTitle}>{t('Informations')}</Text>
+          <InfoLine icon="location-outline" text={`${pro.address ? `${pro.address}, ` : ''}${pro.city || t('Ville non renseignée')}`} />
+          <InfoLine
+            icon="calendar-outline"
+            text={t('Disponible : {days}', { days: availabilityLabel(pro.availability) })}
+          />
           {pro.phone ? <InfoLine icon="call-outline" text={pro.phone} /> : null}
         </View>
 
         {pro.gallery.length > 0 ? (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Réalisations</Text>
+            <Text style={styles.sectionTitle}>{t('Réalisations')}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
               {pro.gallery.map((photo) => (
                 <Image key={photo} source={{ uri: imageUrl(photo) }} style={styles.galleryImage} />
@@ -175,18 +184,24 @@ function ProfessionalContent() {
 
         <View style={styles.section}>
           <View style={styles.reviewsHeader}>
-            <Text style={styles.sectionTitle}>Avis clients</Text>
-            <Text style={styles.reviewCount}>{pro.ratingCount} avis</Text>
+            <Text style={styles.sectionTitle}>{t('Avis clients')}</Text>
+            <Text style={styles.reviewCount}>{
+              t('{count} avis', { count: pro.ratingCount })
+            }</Text>
           </View>
           {data.reviews.length === 0 ? (
-            <EmptyState icon="star-outline" title="Pas encore d’avis" message="Ce professionnel n’a pas encore reçu d’avis." />
+            <EmptyState
+              icon="star-outline"
+              title={t('Pas encore d’avis')}
+              message={t('Ce professionnel n’a pas encore reçu d’avis.')}
+            />
           ) : (
             data.reviews.map((review) => (
               <View key={review.id} style={styles.review}>
                 <View style={styles.reviewTop}>
                   <Avatar uri={review.client?.avatarUrl} name={review.client?.name} size={34} />
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.reviewName}>{review.client?.name ?? 'Client'}</Text>
+                    <Text style={styles.reviewName}>{review.client?.name ?? t('Client')}</Text>
                     <Text style={styles.reviewDate}>{formatDate(review.createdAt)}</Text>
                   </View>
                   <Stars rating={review.rating} size={12} />

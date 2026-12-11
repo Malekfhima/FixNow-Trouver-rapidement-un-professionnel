@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { api, uploadImage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useI18n } from '@/lib/i18n';
 import { notify } from '@/lib/dialogs';
 import { colors, radius, spacing } from '@/lib/theme';
 import { errorMessage } from '@/lib/format';
@@ -22,6 +23,7 @@ export default function EditProfileScreen() {
 
 function EditProfileContent() {
   const { user, refresh } = useAuth();
+  const { t } = useI18n();
   const router = useRouter();
   const goBack = useGoBack('/(tabs)/profile');
 
@@ -41,7 +43,7 @@ function EditProfileContent() {
     setError(null);
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      setError('Autorisez l’accès aux photos pour changer votre avatar.');
+      setError(t('Autorisez l’accès aux photos pour changer votre avatar.'));
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -63,7 +65,8 @@ function EditProfileContent() {
 
   const save = async () => {
     setError(null);
-    if (name.trim().length < 2) return setError('Le nom doit contenir au moins 2 caractères.');
+    if (name.trim().length < 2)
+      return setError(t('Le nom doit contenir au moins 2 caractères.'));
     setSaving(true);
     try {
       await api.patch('/auth/me', {
@@ -73,7 +76,7 @@ function EditProfileContent() {
         avatarUrl: avatarUrl || undefined,
       });
       await refresh();
-      notify('Enregistré', 'Vos informations ont été mises à jour.');
+      notify(t('Enregistré'), t('Vos informations ont été mises à jour.'));
       router.replace('/(tabs)/profile');
     } catch (err) {
       setError(errorMessage(err));
@@ -85,14 +88,16 @@ function EditProfileContent() {
   const changePassword = async () => {
     setError(null);
     if (!currentPassword || newPassword.length < 6) {
-      return setError('Renseignez le mot de passe actuel et un nouveau mot de passe (6 caractères minimum).');
+      return setError(
+        t('Renseignez le mot de passe actuel et un nouveau mot de passe (6 caractères minimum).'),
+      );
     }
     setChangingPassword(true);
     try {
       await api.post('/auth/password', { currentPassword, newPassword });
       setCurrentPassword('');
       setNewPassword('');
-      notify('Mot de passe modifié', 'Votre nouveau mot de passe est actif.');
+      notify(t('Mot de passe modifié'), t('Votre nouveau mot de passe est actif.'));
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -106,7 +111,7 @@ function EditProfileContent() {
         <Pressable onPress={goBack} style={styles.back} hitSlop={8}>
           <Ionicons name="arrow-back" size={21} color={colors.text} />
         </Pressable>
-        <Text style={styles.headerTitle}>Mes informations</Text>
+        <Text style={styles.headerTitle}>{t('Mes informations')}</Text>
         <View style={{ width: 38 }} />
       </View>
 
@@ -122,37 +127,37 @@ function EditProfileContent() {
               )}
             </View>
           </Pressable>
-          <Text style={styles.avatarHint}>Touchez pour changer la photo</Text>
+          <Text style={styles.avatarHint}>{t('Touchez pour changer la photo')}</Text>
         </View>
 
         <ErrorBanner message={error} />
 
         <Card style={styles.card}>
-          <Input label="Nom complet" icon="person-outline" value={name} onChangeText={setName} />
-          <Input label="E-mail" icon="mail-outline" value={user?.email ?? ''} editable={false} />
-          <Input label="Téléphone" icon="call-outline" keyboardType="phone-pad" value={phone} onChangeText={setPhone} />
-          <Input label="Ville" icon="location-outline" value={city} onChangeText={setCity} />
-          <Button title="Enregistrer" icon="checkmark" loading={saving} onPress={save} />
+          <Input label={t('Nom complet')} icon="person-outline" value={name} onChangeText={setName} />
+          <Input label={t('E-mail')} icon="mail-outline" value={user?.email ?? ''} editable={false} />
+          <Input label={t('Téléphone')} icon="call-outline" keyboardType="phone-pad" value={phone} onChangeText={setPhone} />
+          <Input label={t('Ville')} icon="location-outline" value={city} onChangeText={setCity} />
+          <Button title={t('Enregistrer')} icon="checkmark" loading={saving} onPress={save} />
         </Card>
 
         <Card style={[styles.card, { marginTop: spacing.lg }]}>
-          <Text style={styles.sectionTitle}>Changer de mot de passe</Text>
+          <Text style={styles.sectionTitle}>{t('Changer de mot de passe')}</Text>
           <Input
-            label="Mot de passe actuel"
+            label={t('Mot de passe actuel')}
             icon="lock-closed-outline"
             secureTextEntry
             value={currentPassword}
             onChangeText={setCurrentPassword}
           />
           <Input
-            label="Nouveau mot de passe"
+            label={t('Nouveau mot de passe')}
             icon="key-outline"
             secureTextEntry
             value={newPassword}
             onChangeText={setNewPassword}
           />
           <Button
-            title="Mettre à jour le mot de passe"
+            title={t('Mettre à jour le mot de passe')}
             variant="outline"
             loading={changingPassword}
             onPress={changePassword}

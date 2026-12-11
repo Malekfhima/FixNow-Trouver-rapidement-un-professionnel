@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useI18n } from '@/lib/i18n';
 import { useAsync } from '@/lib/hooks';
 import { colors, spacing } from '@/lib/theme';
 import type { Paginated, ServiceRequest } from '@/lib/types';
@@ -22,6 +23,7 @@ const FILTERS = [
 
 export default function OrdersScreen() {
   const { user } = useAuth();
+  const { t } = useI18n();
   const router = useRouter();
   const isPro = user?.role === 'pro';
   const [filter, setFilter] = useState('');
@@ -48,14 +50,14 @@ export default function OrdersScreen() {
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
       <View style={styles.header}>
         <View>
-          <Text style={styles.title}>{isPro ? 'Mes demandes' : 'Mes commandes'}</Text>
+          <Text style={styles.title}>{isPro ? t('Mes demandes') : t('Mes commandes')}</Text>
           <Text style={styles.subtitle}>
-            {isPro ? 'Gérez les demandes reçues et vos devis.' : 'Suivez vos demandes et vos devis.'}
+            {isPro ? t('Gérez les demandes reçues et vos devis.') : t('Suivez vos demandes et vos devis.')}
           </Text>
         </View>
         {!isPro ? (
           <Button
-            title="Nouveau"
+            title={t('Nouveau')}
             icon="add"
             size="sm"
             fullWidth={false}
@@ -68,7 +70,7 @@ export default function OrdersScreen() {
         {FILTERS.map((option) => (
           <Chip
             key={option.value}
-            label={option.label}
+            label={t(option.label)}
             active={filter === option.value}
             onPress={() => setFilter(option.value)}
           />
@@ -78,7 +80,7 @@ export default function OrdersScreen() {
       <ErrorBanner message={error} />
 
       {loading && !data ? (
-        <Loading label="Chargement de vos demandes…" />
+        <Loading label={t('Chargement de vos demandes…')} />
       ) : (
         <FlatList
           data={data?.items ?? []}
@@ -91,13 +93,13 @@ export default function OrdersScreen() {
           ListEmptyComponent={
             <EmptyState
               icon="receipt-outline"
-              title={isPro ? 'Aucune demande reçue' : 'Aucune demande pour le moment'}
+              title={isPro ? t('Aucune demande reçue') : t('Aucune demande pour le moment')}
               message={
                 isPro
-                  ? 'Complétez votre profil pour être visible et recevoir vos premières demandes.'
-                  : 'Trouvez un professionnel et envoyez votre première demande de devis.'
+                  ? t('Complétez votre profil pour être visible et recevoir vos premières demandes.')
+                  : t('Trouvez un professionnel et envoyez votre première demande de devis.')
               }
-              actionLabel={isPro ? 'Modifier mon profil' : 'Trouver un professionnel'}
+              actionLabel={isPro ? t('Modifier mon profil') : t('Trouver un professionnel')}
               onAction={() => router.push(isPro ? '/pro/edit' : '/(tabs)/search')}
             />
           }
@@ -106,7 +108,9 @@ export default function OrdersScreen() {
               <View style={styles.footer}>
                 <Ionicons name="information-circle-outline" size={14} color={colors.textTertiary} />
                 <Text style={styles.footerText}>
-                  {data.total} demande{data.total > 1 ? 's' : ''} au total
+                  {t(data.total > 1 ? '{count} demandes au total' : '{count} demande au total', {
+                    count: data.total,
+                  })}
                 </Text>
               </View>
             ) : undefined

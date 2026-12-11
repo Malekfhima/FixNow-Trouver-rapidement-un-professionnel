@@ -17,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, shadow, spacing } from '@/lib/theme';
 import { imageUrl } from '@/lib/api';
 import { initials, statusColors } from '@/lib/format';
+import { useI18n } from '@/lib/i18n';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -223,6 +224,7 @@ export function Badge({ status, label }: { status?: string | null; label?: strin
 }
 
 export function Stars({ rating, count, size = 14 }: { rating: number; count?: number; size?: number }) {
+  const { t } = useI18n();
   return (
     <View style={styles.starsRow}>
       {[1, 2, 3, 4, 5].map((star) => (
@@ -234,7 +236,7 @@ export function Stars({ rating, count, size = 14 }: { rating: number; count?: nu
         />
       ))}
       <Text style={styles.starsText}>
-        {rating > 0 ? rating.toFixed(1) : 'Nouveau'}
+        {rating > 0 ? rating.toFixed(1) : t('Nouveau')}
         {count != null ? ` (${count})` : ''}
       </Text>
     </View>
